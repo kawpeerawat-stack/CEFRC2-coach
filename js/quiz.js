@@ -4,7 +4,7 @@ import { put } from './db.js';
 import { createTimer } from './timer.js';
 import { logSession } from './sessions.js';
 
-const TAGS = { detail: 'รายละเอียด', inference: 'อนุมาน', purpose: 'จุดประสงค์', tone: 'น้ำเสียง', vocab: 'คำศัพท์' };
+const TAGS = { detail: 'รายละเอียด', inference: 'อนุมาน', purpose: 'จุดประสงค์', tone: 'น้ำเสียง', vocab: 'คำศัพท์', main: 'ใจความหลัก', tfng: 'True / False / Not Given', reference: 'คำอ้างอิง' };
 
 /**
  * @param opts { item, module, skill, stimulus: Node (บทอ่านหรือเครื่องเล่นเสียง), afterSubmit?: Node }

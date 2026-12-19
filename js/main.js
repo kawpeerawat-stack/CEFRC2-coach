@@ -8,6 +8,7 @@ import * as diagnostic from './modules/diagnostic.js';
 import * as writing from './modules/writing.js';
 import * as speaking from './modules/speaking.js';
 import * as reading from './modules/reading.js';
+import * as grammar from './modules/grammar.js';
 import * as listening from './modules/listening.js';
 import * as vault from './modules/vault.js';
 import * as reformulator from './modules/reformulator.js';
@@ -41,6 +42,8 @@ async function boot() {
   route('/speaking/:id', speaking);
   route('/reading', reading);
   route('/reading/:id', reading);
+  route('/grammar', grammar);
+  route('/grammar/:id', grammar);
   route('/listening', listening);
   route('/listening/:id', listening);
   route('/vault', vault);

@@ -196,3 +196,8 @@ dialog { border: 1px solid var(--border); border-radius: var(--radius); backgrou
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Grammar Lab */
+.q-sentence { font-size: 1.15rem; line-height: 1.6; margin: .6rem 0; }
+.card .bar { margin: .5rem 0 .8rem; }
+textarea[readonly] { width: 100%; font: inherit; }

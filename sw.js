@@ -1,16 +1,17 @@
 // Service worker: network-first (ออนไลน์ได้ไฟล์ล่าสุดเสมอ ออฟไลน์ใช้สำเนาในแคช)
 // เมื่อเพิ่ม/ลบไฟล์ ให้เปลี่ยนเลข CACHE เพื่อล้างแคชเก่า
-const CACHE = 'c2-coach-v1';
+const CACHE = 'c2-coach-v2';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './js/main.js', './js/db.js', './js/config.js', './js/router.js', './js/ui.js', './js/dates.js', './js/backup.js', './js/timer.js',
   './js/sessions.js', './js/srs.js', './js/vault-api.js', './js/planner.js', './js/scoring.js', './js/charts.js', './js/feedback.js',
-  './js/workbench.js', './js/quiz.js',
+  './js/workbench.js', './js/quiz.js', './js/grammar-engine.js',
   './js/ai/index.js', './js/ai/mock.js', './js/ai/claude.js', './js/ai/prompts.js',
   './js/data/plan.js', './js/data/rubrics.js', './js/data/tasks.js', './js/data/cando.js', './js/data/reading.js', './js/data/listening.js', './js/data/mocks.js',
+  './js/data/grammar-kit.js', './js/data/grammar-a.js', './js/data/grammar-b.js', './js/data/grammar-c.js', './js/data/grammar.js',
   './js/modules/dashboard.js', './js/modules/diagnostic.js', './js/modules/writing.js', './js/modules/speaking.js', './js/modules/reading.js',
   './js/modules/listening.js', './js/modules/vault.js', './js/modules/reformulator.js', './js/modules/mediation.js', './js/modules/mockexam.js',
-  './js/modules/settings.js', './js/modules/menu.js',
+  './js/modules/settings.js', './js/modules/menu.js', './js/modules/grammar.js',
 ];
 
 self.addEventListener('install', (e) => {
