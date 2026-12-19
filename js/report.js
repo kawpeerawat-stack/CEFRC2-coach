@@ -1,0 +1,120 @@
+// สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ — ไม่แตะ DOM / DB (ส่งข้อมูลเข้ามา) จึงทดสอบด้วย Node ได้
+// ไม่มี API key และไม่มีเนื้อหางานเขียน/คำพูดของผู้ใช้ในสรุป (มีเฉพาะจำนวนและคะแนน)
+import { topicStats } from './grammar-engine.js';
+import { partStats } from './cambridge-engine.js';
+import { addDays } from './dates.js';
+
+export const APP_VERSION = 'v3';
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;
+const cut = (s, n = 110) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
+const day = (iso) => String(iso || '').slice(0, 10);
+
+/**
+ * @param d { today, days, sessions, attempts, errors, vault, submissions, grammarProgress, grammarFlags,
+ *            readingItems, camTasks, camParts, grammarItems, grammarTopics }
+ */
+export function buildReport(d) {
+  const days = d.days || 14;
+  const since = addDays(d.today, -(days - 1));
+  const inWin = (iso) => day(iso) >= since && day(iso) <= d.today;
+  const L = [];
+  const section = (t) => { L.push('', `## ${t}`); };
+
+  L.push(
+    `# สรุปการฝึก C2 Coach (${APP_VERSION}) — สร้างเมื่อ ${d.today} · ช่วงข้อมูลเวลาฝึก ${days} วันล่าสุด (${since} ถึง ${d.today})`,
+    'หมายเหตุ: ไม่มี API key และไม่มีเนื้อหางานเขียน/คำพูดในสรุปนี้ ตัวเลขทั้งหมดมาจากการฝึกในแอป (ไม่ใช่ผลสอบทางการ)',
+    '',
+    '[คำขอถึง Claude] โปรดวิจารณ์การฝึกของฉันอย่างตรงไปตรงมาจากข้อมูลด้านล่าง ไม่ต้องเอาใจ: (1) จุดอ่อนที่ข้อมูลสนับสนุนจริง (2) สิ่งที่ควรเพิ่ม ลด หรือเปลี่ยนในการฝึกและในแอป (3) สิ่งที่ข้อมูลยังไม่พอจะสรุป — โปรดแยกให้ชัดว่าข้อไหน "ข้อมูลบอกชัด" และข้อไหน "เป็นการเดา"');
+
+  /* 1) เวลาฝึก */
+  const sess = d.sessions.filter((s) => s.date >= since && s.date <= d.today);
+  const mins = sess.reduce((a, s) => a + s.minutes, 0);
+  const daysUsed = new Set(sess.map((s) => s.date)).size;
+  const byModule = {};
+  sess.forEach((s) => { byModule[s.module] = (byModule[s.module] || 0) + s.minutes; });
+  section('1) เวลาฝึก');
+  L.push(`- รวม ${hm(mins)} (${sess.length} ครั้ง) · ฝึก ${daysUsed} วันจาก ${days} วัน`);
+  L.push(`- แยกโมดูล: ${Object.entries(byModule).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)} น.`).join(' · ') || 'ไม่มี'}`);
+
+  /* 2) Reading Lab */
+  const reading = d.attempts.filter((a) => a.module === 'reading').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  section('2) Reading Lab (ตั้งแต่เริ่มใช้)');
+  if (!reading.length) L.push('- ยังไม่เคยทำ');
+  const readIds = [...new Set(reading.map((a) => a.itemId))];
+  for (const id of readIds) {
+    const runs = reading.filter((a) => a.itemId === id);
+    const item = (d.readingItems || []).find((x) => x.id === id);
+    const first = runs[0]; const last = runs[runs.length - 1];
+    L.push(`- ${id}${item ? ` "${item.title}" (${item.level})` : ''}: ${runs.length} ครั้ง · ครั้งแรก ${first.score}/${first.total} → ล่าสุด ${last.score}/${last.total} · เวลาล่าสุด ${mmss(last.durationSec || 0)}${item ? ` (กำหนด ${item.minutes} น.)` : ''}`);
+  }
+
+  /* 3) Cambridge Lab */
+  const cam = d.attempts.filter((a) => a.module === 'cambridge').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  section('3) Cambridge Lab (ตั้งแต่เริ่มใช้)');
+  if (!cam.length) L.push('- ยังไม่เคยทำ');
+  else {
+    for (const s of partStats(cam, d.camTasks)) {
+      const rec = d.camTasks.filter((t) => t.part === s.part).map((t) => t.minutes);
+      const recSec = Math.round((rec.reduce((x, y) => x + y, 0) / rec.length) * 60);
+      L.push(`- ${d.camParts[s.part].name}: ทำ ${s.runs} ครั้ง (${s.tasks} ชุด) · ถูกสะสม ${s.right}/${s.total} (${pct(s.right, s.total)}%) · เวลาเฉลี่ย ${mmss(s.avgSec)} (แนะนำ ${mmss(recSec)})`);
+    }
+    const lastByTask = new Map();
+    cam.forEach((a) => lastByTask.set(a.itemId, a));
+    L.push('- ครั้งล่าสุดของแต่ละชุด (ข้อที่ผิด):');
+    for (const [id, a] of lastByTask) {
+      const wrong = (a.detail || []).filter((x) => !x.ok).map((x) => x.n);
+      L.push(`  · ${id} (${day(a.createdAt)}): ${a.score}/${a.total} · ${mmss(a.durationSec || 0)}${wrong.length ? ` · ผิดข้อ ${wrong.join(',')}` : ''}`);
+    }
+  }
+
+  /* 4) Grammar Lab */
+  const gAttempts = d.attempts.filter((a) => a.module === 'grammar').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const diags = gAttempts.filter((a) => a.itemId === 'diagnostic');
+  section('4) Grammar Lab');
+  if (diags.length) L.push(`- Diagnostic: ${diags.map((a) => `${day(a.createdAt)} ${a.score}/${a.total}${a.estimate ? ` (${a.estimate})` : ''}`).join(' → ')}`);
+  else L.push('- ยังไม่เคยทำ Diagnostic');
+  const stats = topicStats(d.grammarItems, d.grammarTopics, d.grammarProgress || {});
+  const withData = stats.filter((s) => s.seen > 0).map((s) => ({ ...s, th: d.grammarTopics.find((t) => t.id === s.id).th }));
+  if (withData.length) {
+    L.push('- ความแม่นยำสะสมรายหัวข้อ (ต่ำ → สูง):');
+    withData.sort((a, b) => a.accuracy - b.accuracy).forEach((s) => L.push(`  · ${s.th}: ${pct(s.right, s.seen)}% (ตอบ ${s.seen} ครั้ง, ทำแล้ว ${s.tried}/${s.total} ข้อ, ผิดล่าสุด ${s.wrongNow} ข้อ)`));
+  }
+  if ((d.grammarFlags || []).length) L.push(`- เฉลยที่แจ้งว่าน่าสงสัย: ${d.grammarFlags.join(', ')}`);
+
+  /* 5) คลังข้อผิดพลาด */
+  const errs = d.errors.filter((e) => !e.resolved).sort((a, b) => b.count - a.count || String(b.lastSeen).localeCompare(String(a.lastSeen)));
+  section(`5) คลังข้อผิดพลาดที่ยังไม่แก้ (${errs.length} รายการ) — 12 อันดับที่ผิดซ้ำมากสุด`);
+  if (!errs.length) L.push('- ไม่มี');
+  errs.slice(0, 12).forEach((e) => L.push(`- ×${e.count} [${e.category}] ${cut(e.wrong)} → ${cut(e.correct)}`));
+  const cats = {};
+  errs.forEach((e) => { cats[e.category] = (cats[e.category] || 0) + e.count; });
+  if (errs.length) L.push(`- รวมจำนวนครั้งที่ผิดแยกหมวด: ${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+
+  /* 6) คลังวลี */
+  const due = d.vault.filter((c) => c.due <= d.today).length;
+  const bySrc = {};
+  d.vault.forEach((c) => { const k = String(c.source || 'อื่น ๆ').split(':')[0]; bySrc[k] = (bySrc[k] || 0) + 1; });
+  section('6) คลังวลี');
+  L.push(`- ทั้งหมด ${d.vault.length} วลี · ถึงกำหนดทบทวน ${due} · แหล่งที่มา: ${Object.entries(bySrc).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}`);
+
+  /* 7) งานเขียน/พูด/ข้อสอบจำลอง */
+  const subs = d.submissions.filter((s) => inWin(s.createdAt));
+  section(`7) งานเขียน/พูด/Mediation ที่ส่งใน ${days} วัน`);
+  if (!subs.length) L.push('- ไม่มี');
+  else {
+    const bm = {};
+    subs.forEach((s) => { bm[s.module] = (bm[s.module] || 0) + 1; });
+    L.push(`- จำนวน: ${Object.entries(bm).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+    subs.filter((s) => s.result).slice(-6).forEach((s) => {
+      const r = s.result;
+      L.push(`  · ${day(s.createdAt)} ${s.module}/${s.taskType || ''} ${s.level || ''} ฉบับที่ ${s.version}: รวม ${r.total ?? 'N/A'}/100 · ระดับ ${r.overallLabel || r.overall || '—'}${r.isMock ? ' · ผู้ประเมินจำลอง (ไม่นับเป็นหลักฐาน)' : ''}`);
+    });
+  }
+  const mocks = d.attempts.filter((a) => a.module === 'mock').slice(-5);
+  if (mocks.length) L.push(`- ข้อสอบจำลอง/ข้อสอบตัวอย่างที่บันทึกไว้: ${mocks.map((m) => `${day(m.createdAt)} ${m.formatName || ''} ${m.sectionName || ''} ${m.scoreText || '—'}`).join(' | ')}`);
+
+  L.push('', '— จบสรุป —');
+  return L.join('\n');
+}

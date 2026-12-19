@@ -201,3 +201,15 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .q-sentence { font-size: 1.15rem; line-height: 1.6; margin: .6rem 0; }
 .card .bar { margin: .5rem 0 .8rem; }
 textarea[readonly] { width: 100%; font: inherit; }
+
+/* Cambridge Lab: ช่องว่างแทรกในบทอ่าน */
+.cam-text p { line-height: 2.2; margin: 0 0 1rem; font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.cam-text select, .cam-text input, .kw-list input { width: auto; min-height: 38px; padding: .15rem .4rem; margin: 0 .15rem; max-width: 100%; vertical-align: baseline; font-family: inherit; }
+.cam-text select { max-width: 11rem; }
+.gap-ok { border-color: var(--good) !important; box-shadow: 0 0 0 1px var(--good); }
+.gap-bad { border-color: var(--bad) !important; box-shadow: 0 0 0 1px var(--bad); }
+.gap-mark { font-weight: 700; font-family: system-ui, sans-serif; }
+.stem { font-family: system-ui, sans-serif; letter-spacing: .05em; font-size: .92rem; }
+.gapwrap { white-space: nowrap; }
+.kw-list > li { padding: .8rem 0; }
+.kw-list .q-sentence { margin: .3rem 0; }

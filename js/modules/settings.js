@@ -1,5 +1,10 @@
 // โมดูล 10 — Settings: AI provider, แผน, เป้าหมาย, สำรอง/กู้คืนข้อมูล
-import { h, card, btn, field, select, notice, toast, add, confirmDialog } from '../ui.js';
+import { h, card, btn, field, select, notice, toast, add, confirmDialog, download } from '../ui.js';
+import { getAll, getSetting } from '../db.js';
+import { buildReport } from '../report.js';
+import { READING_ITEMS } from '../data/reading.js';
+import { CAM_TASKS, CAM_PARTS } from '../data/cambridge.js';
+import { GRAMMAR_ITEMS, GRAMMAR_TOPICS } from '../data/grammar.js';
 import { loadConfig, saveConfig, SKILLS, LEVELS } from '../config.js';
 import { downloadBackup, importData, wipeAll } from '../backup.js';
 import { fmtDate, todayISO } from '../dates.js';
@@ -7,6 +12,24 @@ import { refresh } from '../router.js';
 import { planTotalHours } from '../planner.js';
 
 export const title = 'ตั้งค่า';
+
+/** สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ (ไม่มี API key / ไม่มีเนื้อหางาน) */
+async function makeReport(days) {
+  const [sessions, attempts, errors, vault, submissions, grammarProgress, grammarFlags] = await Promise.all([
+    getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'),
+    getSetting('grammarProgress', {}), getSetting('grammarFlags', []),
+  ]);
+  return buildReport({
+    today: todayISO(), days, sessions, attempts, errors, vault, submissions, grammarProgress, grammarFlags,
+    readingItems: READING_ITEMS, camTasks: CAM_TASKS, camParts: CAM_PARTS, grammarItems: GRAMMAR_ITEMS, grammarTopics: GRAMMAR_TOPICS,
+  });
+}
+
+async function copyText(text, area) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* ใช้วิธีสำรองด้านล่าง */ }
+  area.focus(); area.select();
+  try { return document.execCommand('copy'); } catch { return false; }
+}
 
 export async function render(root) {
   const cfg = await loadConfig();
@@ -24,6 +47,19 @@ export async function render(root) {
   const targets = SKILLS.map((x) => ({ id: x.id, th: x.th, input: select(LEVELS, cfg.targets[x.id] || 'C2') }));
 
   const file = h('input', { type: 'file', accept: 'application/json,.json' });
+
+  // --- สรุปการฝึกสำหรับส่งให้ Claude ---
+  const repDays = select([['7', '7 วันล่าสุด'], ['14', '14 วันล่าสุด'], ['30', '30 วันล่าสุด']], '14');
+  const repArea = h('textarea', { readonly: true, style: 'min-height:14rem', lang: 'th', 'aria-label': 'สรุปการฝึก', hidden: true });
+  const repButtons = h('div', { class: 'row', hidden: true });
+  const repMake = btn('สร้างสรุป', async () => {
+    repArea.value = await makeReport(Number(repDays.value));
+    repArea.hidden = false; repButtons.hidden = false;
+    toast('สร้างสรุปแล้ว กด "คัดลอก" แล้ววางในแชตกับ Claude');
+  }, 'primary', { id: 'rep-make' });
+  repButtons.append(
+    btn('คัดลอก', async () => { toast((await copyText(repArea.value, repArea)) ? 'คัดลอกแล้ว — วางในแชตกับ Claude ได้เลย' : 'คัดลอกไม่สำเร็จ ให้เลือกข้อความแล้วคัดลอกเอง', 4500); }, '', { id: 'rep-copy' }),
+    btn('ดาวน์โหลดเป็นไฟล์ .txt', () => download(`c2-coach-summary-${todayISO()}.txt`, repArea.value, 'text/plain'), ''));
 
   add(root,
     h('h1', {}, 'ตั้งค่า'),
@@ -52,6 +88,13 @@ export async function render(root) {
         toast('บันทึกแล้ว');
         refresh();
       }, 'primary')),
+
+    card('สรุปการฝึกสำหรับให้ Claude วิจารณ์',
+      h('p', {}, 'สร้างข้อความสรุปจากข้อมูลในเครื่องนี้ (เวลาฝึก คะแนนรายโมดูล ข้อผิดซ้ำ จุดอ่อนไวยากรณ์) แล้วคัดลอกไปวางในแชต เพื่อให้ Claude วิจารณ์ตรง ๆ ว่าควรเพิ่มหรือแก้อะไร'),
+      notice('good', 'สรุปนี้ไม่มี API key และไม่มีเนื้อหางานเขียนหรือคำพูดของคุณครู มีเฉพาะจำนวนและคะแนน ตรวจอ่านก่อนส่งได้ทุกครั้ง'),
+      field('ช่วงเวลา (เฉพาะส่วนเวลาฝึก)', repDays),
+      h('div', { class: 'row' }, repMake),
+      repArea, repButtons),
 
     card('สำรองและกู้คืนข้อมูล',
       h('p', {}, 'ข้อมูลทั้งหมดอยู่ในเบราว์เซอร์นี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรสำรองอย่างน้อยสัปดาห์ละครั้ง'),

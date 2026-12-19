@@ -8,6 +8,7 @@ export const NAV = [
   { href: '#/speaking', label: 'พูด', icon: '🎙️', primary: true },
   { href: '#/reading', label: 'อ่าน', icon: '📖' },
   { href: '#/grammar', label: 'ไวยากรณ์', icon: '🧩' },
+  { href: '#/cambridge', label: 'Cambridge', icon: '🎓' },
   { href: '#/listening', label: 'ฟัง', icon: '🎧' },
   { href: '#/vault', label: 'คลัง', icon: '🗂️', primary: true },
   { href: '#/reformulator', label: 'เกลาประโยค', icon: '🔧' },
