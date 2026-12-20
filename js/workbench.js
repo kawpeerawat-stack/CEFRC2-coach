@@ -108,7 +108,7 @@ export async function renderWorkbench(root, { module, skill, task, rubric, base 
 
     const history = [...state.older, ...state.versions];
     body.replaceChildren(
-      info.isMock ? notice('', 'กำลังใช้โหมดจำลอง (Mock AI) — ใช้ทดสอบขั้นตอนได้ แต่คะแนนไม่ใช่การประเมินจริง เปลี่ยนได้ในหน้าตั้งค่า') : '',
+      info.isMock ? notice('warn', 'กำลังใช้โหมดจำลอง (Mock AI) — ใช้ทดสอบขั้นตอนได้ แต่คะแนนไม่ใช่การประเมินจริง ', h('a', { href: '#/settings' }, 'ไปตั้งค่า AI จริง')) : '',
       state.phrases.length ? card('วลีเป้าหมายของงานนี้ (ไม่เกิน 2 วลี)',
         h('ul', {}, state.phrases.map((p) => h('li', { lang: 'en', class: 'en' }, p))),
         h('p', { class: 'muted' }, 'ใช้เมื่อเข้ากับเนื้อหาจริงเท่านั้น ถ้าต้องฝืนใส่ ไม่นับว่าผ่าน')) : '',

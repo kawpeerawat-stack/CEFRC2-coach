@@ -1,6 +1,6 @@
 // Service worker: network-first (ออนไลน์ได้ไฟล์ล่าสุดเสมอ ออฟไลน์ใช้สำเนาในแคช)
 // เมื่อเพิ่ม/ลบไฟล์ ให้เปลี่ยนเลข CACHE เพื่อล้างแคชเก่า
-const CACHE = 'c2-coach-v3';
+const CACHE = 'c2-coach-v4';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './js/main.js', './js/db.js', './js/config.js', './js/router.js', './js/ui.js', './js/dates.js', './js/backup.js', './js/timer.js',

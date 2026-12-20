@@ -14,7 +14,7 @@ async function call(cfg, { system, user }, maxTokens = 4000) {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+      body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: 'user', content: user }] }),
     });
   } catch {
     throw new Error('เชื่อมต่อ Claude API ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ (งานที่พิมพ์ไว้ยังอยู่)');
@@ -42,4 +42,11 @@ export async function rate({ task, input, rubric, cfg }) {
 
 export async function generate({ kind, payload, cfg }) {
   return parseJSON(await call(cfg, buildGeneratePrompt(kind, payload), 1200));
+}
+
+/** ทดสอบการเชื่อมต่อด้วยคำขอสั้นมาก (ค่าใช้จ่ายน้อยกว่าหนึ่งสตางค์) คืน { ok:true } หรือโยนข้อผิดพลาดพร้อมคำอธิบาย */
+export async function ping(cfg) {
+  if (!cfg.apiKey) throw new Error('ยังไม่ได้ใส่ API key');
+  const text = await call(cfg, { system: '', user: 'Reply with the single word: OK' }, 16);
+  return { ok: true, reply: text.trim().slice(0, 40) };
 }

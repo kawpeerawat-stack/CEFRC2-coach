@@ -68,7 +68,7 @@ async function studio(root, task) {
     h('p', {}, link('← กลับไปรายการโจทย์', '#' + BASE)),
     h('h1', { lang: 'en' }, task.title),
     h('p', { class: 'row' }, badge(task.level), badge(task.type), badge(task.mode === 'interaction' ? 'พูดโต้ตอบ' : 'พูดนำเสนอ')),
-    info.isMock && notice('', 'กำลังใช้โหมดจำลอง (Mock AI) — ใช้ทดสอบขั้นตอนได้ แต่คะแนนไม่ใช่การประเมินจริง'),
+    info.isMock && notice('warn', 'กำลังใช้โหมดจำลอง (Mock AI) — ใช้ทดสอบขั้นตอนได้ แต่คะแนนไม่ใช่การประเมินจริง ', h('a', { href: '#/settings' }, 'ไปตั้งค่า AI จริง')),
     card('โจทย์', h('p', { lang: 'en', class: 'en' }, task.prompt), h('p', { class: 'muted' }, `พูดประมาณ ${task.minutes} นาที`)),
     turnsBox, stage, resultBox);
 

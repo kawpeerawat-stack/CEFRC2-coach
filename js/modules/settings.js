@@ -9,6 +9,7 @@ import { loadConfig, saveConfig, SKILLS, LEVELS } from '../config.js';
 import { downloadBackup, importData, wipeAll } from '../backup.js';
 import { fmtDate, todayISO } from '../dates.js';
 import { refresh } from '../router.js';
+import { ping } from '../ai/claude.js';
 import { planTotalHours } from '../planner.js';
 
 export const title = 'ตั้งค่า';
@@ -38,6 +39,26 @@ export async function render(root) {
   const provider = select([['mock', 'โหมดจำลอง (ไม่ใช้ AI จริง)'], ['claude', 'Claude API']], cfg.provider);
   const apiKey = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', value: cfg.apiKey, placeholder: 'sk-ant-…' });
   const model = h('input', { type: 'text', spellcheck: 'false', value: cfg.model });
+  // เลือก Claude API ให้อัตโนมัติเมื่อกรอก key (ลดความผิดพลาดที่ลืมสลับจากโหมดจำลอง)
+  apiKey.addEventListener('input', () => { if (apiKey.value.trim() && provider.value === 'mock') provider.value = 'claude'; });
+  const aiStatus = h('div', { class: 'notice', role: 'status' });
+  const paintStatus = () => {
+    const on = cfg2().provider === 'claude';
+    aiStatus.className = 'notice ' + (on ? 'good' : 'warn');
+    aiStatus.textContent = on ? `สถานะที่บันทึกไว้: ใช้ Claude API · โมเดล ${cfg2().model}` : 'สถานะที่บันทึกไว้: โหมดจำลอง — คะแนนยังไม่ใช่การประเมินจริง เลือก "Claude API" ใส่ key แล้วกดบันทึก';
+  };
+  let saved = { provider: cfg.provider, model: cfg.model };
+  const cfg2 = () => saved;
+  paintStatus();
+  const testOut = h('div', { class: 'notice', role: 'status', hidden: true });
+  async function testConnection() {
+    const key = apiKey.value.trim(); const mdl = model.value.trim() || cfg.model;
+    testOut.hidden = false; testOut.className = 'notice'; testOut.textContent = 'กำลังทดสอบ…';
+    try {
+      const r = await ping({ apiKey: key, model: mdl });
+      testOut.className = 'notice good'; testOut.textContent = `เชื่อมต่อสำเร็จ · โมเดล ${mdl} ตอบกลับ "${r.reply}" · ถ้ายังเห็นโหมดจำลอง ให้กด "บันทึกการตั้งค่า AI"`;
+    } catch (e) { testOut.className = 'notice bad'; testOut.textContent = String(e.message || e); }
+  }
   const speechLang = select([['en-GB', 'English (UK)'], ['en-US', 'English (US)'], ['en-AU', 'English (Australia)']], cfg.speechLang);
 
   // --- แผน ---
@@ -69,12 +90,18 @@ export async function render(root) {
       field('API key', apiKey, 'เก็บไว้ในเบราว์เซอร์นี้เท่านั้น และไม่ถูกรวมในไฟล์สำรอง'),
       field('ชื่อโมเดล', model, 'เปลี่ยนได้เมื่อมีโมเดลรุ่นใหม่'),
       field('สำเนียงสำหรับระบบถอดเสียงและเสียงอ่าน', speechLang),
+      aiStatus,
       notice('', 'ผู้ที่เข้าถึงอุปกรณ์นี้ได้จะอ่าน API key ได้ ควรใช้ key ที่ตั้งวงเงินจำกัดไว้ และอย่าใช้แอปนี้บนเครื่องสาธารณะ ค่าใช้จ่ายคิดตามการใช้งานจริงของ key นั้น'),
-      btn('บันทึกการตั้งค่า AI', async () => {
-        if (provider.value === 'claude' && !apiKey.value.trim()) { toast('ใส่ API key ก่อนเลือก Claude API'); return; }
-        await saveConfig({ provider: provider.value, apiKey: apiKey.value.trim(), model: model.value.trim() || cfg.model, speechLang: speechLang.value });
-        toast('บันทึกแล้ว');
-      }, 'primary')),
+      h('div', { class: 'row' },
+        btn('บันทึกการตั้งค่า AI', async () => {
+          if (provider.value === 'claude' && !apiKey.value.trim()) { toast('ใส่ API key ก่อนเลือก Claude API'); return; }
+          await saveConfig({ provider: provider.value, apiKey: apiKey.value.trim(), model: model.value.trim() || cfg.model, speechLang: speechLang.value });
+          saved = { provider: provider.value, model: model.value.trim() || cfg.model };
+          paintStatus();
+          toast(provider.value === 'claude' ? 'บันทึกแล้ว — ตอนนี้ใช้ Claude API' : 'บันทึกแล้ว — ยังเป็นโหมดจำลอง');
+        }, 'primary'),
+        btn('ทดสอบการเชื่อมต่อ', testConnection, '')),
+      testOut),
 
     card('แผน 24 เดือน',
       h('div', { class: 'grid' }, field('วันเริ่มแผน', planStart), field('ชั่วโมงต่อสัปดาห์', weeklyHours), field('ระดับเริ่มต้น', startLevel)),

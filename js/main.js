@@ -20,7 +20,12 @@ import * as menu from './modules/menu.js';
 
 async function paintBadge() {
   const cfg = await loadConfig();
-  document.getElementById('mode-badge').textContent = cfg.provider === 'claude' ? 'AI: Claude' : 'AI: จำลอง';
+  const b = document.getElementById('mode-badge');
+  b.textContent = cfg.provider === 'claude' ? 'AI: Claude' : 'AI: จำลอง';
+  b.classList.toggle('warn', cfg.provider !== 'claude');
+  b.title = 'ไปที่หน้าตั้งค่า AI';
+  b.style.cursor = 'pointer';
+  b.onclick = () => { location.hash = '#/settings'; };
 }
 
 async function boot() {
