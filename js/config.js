@@ -38,5 +38,5 @@ export async function saveConfig(patch) {
 
 /** เรียกครั้งเดียวตอนเปิดแอป: กำหนดวันเริ่มแผนถ้ายังไม่มี */
 export async function ensureConfig() {
-  if (!(await getSetting('planStart'))) await setSetting('planStart', todayISO());
+  if (!(await getSetting('planStart'))) await setSetting('planStart', todayISO(), { auto: true });
 }

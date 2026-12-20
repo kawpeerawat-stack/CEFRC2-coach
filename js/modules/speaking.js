@@ -155,6 +155,7 @@ async function studio(root, task) {
     fill(stage, card('ตรวจแก้ transcript ก่อนให้คะแนน',
       h('p', {}, 'แก้ให้ตรงกับที่พูดจริง (รวมคำที่พูดผิดด้วย) ระบบถอดเสียงอาจฟังสำเนียงไทยผิด ซึ่งไม่ควรกลายเป็นคะแนนภาษา'),
       audioUrl && h('audio', { controls: true, src: audioUrl, style: 'width:100%' }),
+      audioUrl && h('p', { class: 'muted' }, 'ไฟล์เสียงนี้อยู่ชั่วคราวในหน้านี้เท่านั้น (ไม่ถูกบันทึกและไม่ซิงก์) แอปเก็บเฉพาะ transcript และผลประเมิน'),
       field('Transcript ของเทิร์นนี้', ta),
       h('div', { class: 'row' },
         btn('ใช้เทิร์นนี้', () => {

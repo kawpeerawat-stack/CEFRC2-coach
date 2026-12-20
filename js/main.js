@@ -1,8 +1,9 @@
 // จุดเริ่มแอป: เปิดฐานข้อมูล → ลงทะเบียนเส้นทาง → เริ่ม router
 import { openDB } from './db.js';
 import { ensureConfig, loadConfig } from './config.js';
-import { route, startRouter, buildNav } from './router.js';
-import { h } from './ui.js';
+import { route, startRouter, buildNav, refresh, currentPath } from './router.js';
+import { h, toast } from './ui.js';
+import { startAutoSync, getSyncConfig } from './sync.js';
 import * as dashboard from './modules/dashboard.js';
 import * as diagnostic from './modules/diagnostic.js';
 import * as writing from './modules/writing.js';
@@ -27,6 +28,22 @@ async function paintBadge() {
   b.title = 'ไปที่หน้าตั้งค่า AI';
   b.style.cursor = 'pointer';
   b.onclick = () => { location.hash = '#/settings'; };
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+/** ป้ายสถานะซิงก์ที่แถบบน: ซ่อนถ้ายังไม่ได้เปิดซิงก์ */
+async function paintSync(ev) {
+  const b = document.getElementById('sync-badge');
+  const cfg = await getSyncConfig();
+  if (!cfg.enabled) { b.hidden = true; return; }
+  const st = ev?.detail || {};
+  b.hidden = false;
+  b.classList.toggle('warn', !!st.lastError && !st.running);
+  if (st.running) b.textContent = '☁ กำลังซิงก์…';
+  else if (st.lastError) b.textContent = '☁ ซิงก์ไม่สำเร็จ';
+  else if (st.lastAt) { const d = new Date(st.lastAt); b.textContent = `☁ ซิงก์แล้ว ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+  else b.textContent = '☁ รอซิงก์';
+  b.title = st.lastError || 'ซิงก์ข้อมูลข้ามเครื่องผ่าน GitHub — ไปหน้าตั้งค่า';
 }
 
 async function boot() {
@@ -67,8 +84,16 @@ async function boot() {
 
   buildNav();
   window.addEventListener('c2:config', paintBadge);
+  window.addEventListener('c2:config', () => paintSync());
+  window.addEventListener('c2:sync', paintSync);
+  window.addEventListener('c2:pulled', (e) => {
+    toast(`ดึงข้อมูลใหม่จากเครื่องอื่นแล้ว (${e.detail.pulled} รายการ)`, 4000);
+    if (currentPath() === '/') refresh();     // วาดใหม่เฉพาะหน้าแดชบอร์ด เพื่อไม่ทำลายงานที่กำลังทำอยู่ในหน้าอื่น
+  });
   await paintBadge();
+  await paintSync();
   startRouter(main);
+  startAutoSync();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('service worker', e));

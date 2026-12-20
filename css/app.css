@@ -223,3 +223,9 @@ ol.list > .fix-item { margin-left: 0; }
 [hidden] { display: none !important; }
 label.opt { display: flex; gap: .6rem; align-items: flex-start; margin: .35rem 0; }
 label.opt input { flex: none; margin-top: .3rem; width: 1.1rem; height: 1.1rem; }
+
+.badges { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+a.badge { text-decoration: none; }
+.topbar .badge.warn { color: #ffd98a; }
+.sync-steps { margin: .4rem 0 .8rem 1.2rem; padding: 0; }
+.sync-steps li { margin: .3rem 0; }

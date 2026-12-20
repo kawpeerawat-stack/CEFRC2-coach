@@ -1,5 +1,6 @@
 // IndexedDB wrapper พร้อม migration แบบมีเวอร์ชัน
 // เพิ่ม migration ใหม่: ต่อท้ายอาร์เรย์ MIGRATIONS เท่านั้น ห้ามแก้ของเดิม (DB_VERSION = จำนวน migration)
+import { stampOf, SYNC_SETTINGS, TOMB_KEY } from './sync-engine.js';
 const DB_NAME = 'c2-coach';
 
 const MIGRATIONS = [
@@ -54,11 +55,77 @@ async function run(stores, mode, fn) {
   });
 }
 
+const nowISO = () => new Date().toISOString();
+/** แจ้งระบบซิงก์ว่ามีข้อมูลเปลี่ยน (ไม่ทำอะไรถ้าไม่ได้เปิดซิงก์) */
+const dirty = () => { try { globalThis.dispatchEvent?.(new Event('c2:dirty')); } catch { /* ไม่มี window (ตอนทดสอบ) */ } };
+/** ประทับเวลาแก้ไขล่าสุด (_u) ให้ทุกแถวที่เขียน — ใช้ตัดสินว่าฉบับไหนใหม่กว่าตอนซิงก์ข้ามเครื่อง */
+const stamp = (store, v) => { if (store !== 'settings' && v && typeof v === 'object') v._u = nowISO(); return v; };
+const syncRelevant = (store, v) => store !== 'settings' || SYNC_SETTINGS.includes(v?.key);
+
 export const getAll = (store) => run(store, 'readonly', (tx) => tx.objectStore(store).getAll());
 export const get = (store, key) => run(store, 'readonly', (tx) => tx.objectStore(store).get(key));
-export const put = (store, value) => run(store, 'readwrite', (tx) => { tx.objectStore(store).put(value); return value; });
-export const del = (store, key) => run(store, 'readwrite', (tx) => { tx.objectStore(store).delete(key); });
-export const bulkPut = (store, values) => run(store, 'readwrite', (tx) => { const os = tx.objectStore(store); values.forEach((v) => os.put(v)); });
+export const put = async (store, value) => {
+  stamp(store, value);
+  const out = await run(store, 'readwrite', (tx) => { tx.objectStore(store).put(value); return value; });
+  if (syncRelevant(store, value)) dirty();
+  return out;
+};
+/** ลบแถว และจดว่าลบเมื่อไร (tombstone) เพื่อให้เครื่องอื่นลบตามตอนซิงก์ */
+export const del = async (store, key) => {
+  await run(store === 'settings' ? [store] : [store, 'settings'], 'readwrite', (tx) => {
+    tx.objectStore(store).delete(key);
+    if (store === 'settings') return;
+    const os = tx.objectStore('settings');
+    const rq = os.get(TOMB_KEY);
+    rq.onsuccess = () => {
+      const tombs = rq.result?.value || {};
+      if (!tombs[store]) tombs[store] = {};
+      tombs[store][key] = nowISO();
+      os.put({ key: TOMB_KEY, value: tombs });
+    };
+  });
+  if (store !== 'settings') dirty();
+};
+export const bulkPut = async (store, values) => {
+  values.forEach((v) => stamp(store, v));
+  await run(store, 'readwrite', (tx) => { const os = tx.objectStore(store); values.forEach((v) => os.put(v)); });
+  if (values.length && syncRelevant(store, values[0])) dirty();
+};
+
+/**
+ * เขียนผลการซิงก์ลงเครื่องแบบไม่ประทับเวลาใหม่ และไม่ปลุกระบบซิงก์ซ้ำ
+ * ถ้าผู้ใช้เพิ่งแก้แถวนั้นระหว่างซิงก์ (เวลาใหม่กว่า) จะข้าม ไม่ทับ — รอบหน้าค่อยผสานอีกครั้ง
+ * changes = { stores: { [store]: { put: row[], del: {id, upTo}[] } }, settings: row[], tombstones: { [store]: { id: ts } } }
+ */
+export const applySync = (changes) => run(['settings', ...STORES.filter((n) => n !== 'settings')], 'readwrite', (tx) => {
+  for (const [store, c] of Object.entries(changes.stores || {})) {
+    const os = tx.objectStore(store);
+    for (const row of c.put || []) {
+      const rq = os.get(row.id);
+      rq.onsuccess = () => { if (!rq.result || stampOf(rq.result) <= stampOf(row)) os.put(row); };
+    }
+    for (const { id, upTo } of c.del || []) {
+      const rq = os.get(id);
+      rq.onsuccess = () => { if (rq.result && stampOf(rq.result) <= upTo) os.delete(id); };
+    }
+  }
+  const so = tx.objectStore('settings');
+  for (const row of changes.settings || []) {
+    const rq = so.get(row.key);
+    rq.onsuccess = () => { if (!rq.result || stampOf(rq.result) <= stampOf(row)) so.put(row); };
+  }
+  if (changes.tombstones) {
+    const rq = so.get(TOMB_KEY);
+    rq.onsuccess = () => {
+      const cur = rq.result?.value || {};
+      for (const [store, m] of Object.entries(changes.tombstones)) {
+        if (!cur[store]) cur[store] = {};
+        for (const [id, ts] of Object.entries(m)) if (!cur[store][id] || ts > cur[store][id]) cur[store][id] = ts;
+      }
+      so.put({ key: TOMB_KEY, value: cur });
+    };
+  }
+});
 
 /** แทนที่ข้อมูลทุก store ใน transaction เดียว (ใช้ตอน import / ล้างข้อมูล) */
 export const replaceAll = (data) => run(STORES, 'readwrite', (tx) => {
@@ -73,4 +140,5 @@ export async function getSetting(key, fallback) {
   const row = await get('settings', key);
   return row === undefined ? fallback : row.value;
 }
-export const setSetting = (key, value) => put('settings', { key, value });
+/** auto=true: ค่าที่แอปตั้งให้เอง (ไม่ใช่ผู้ใช้ตั้ง) — ไม่ประทับเวลา เพื่อให้ค่าที่ผู้ใช้ตั้งไว้ในอีกเครื่องชนะเสมอ */
+export const setSetting = (key, value, { auto = false } = {}) => put('settings', auto ? { key, value } : { key, value, _u: nowISO() });

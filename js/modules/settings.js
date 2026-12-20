@@ -11,6 +11,7 @@ import { fmtDate, todayISO } from '../dates.js';
 import { refresh } from '../router.js';
 import { ping, getLastRaw } from '../ai/claude.js';
 import { planTotalHours } from '../planner.js';
+import { getSyncConfig, getStatus, connect, disconnect, syncNow } from '../sync.js';
 
 export const title = 'ตั้งค่า';
 
@@ -30,6 +31,58 @@ async function copyText(text, area) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* ใช้วิธีสำรองด้านล่าง */ }
   area.focus(); area.select();
   try { return document.execCommand('copy'); } catch { return false; }
+}
+
+let syncFlash = null;   // ข้อความผลซิงก์ที่ต้องแสดงหลังวาดหน้าใหม่
+/** การ์ด "ซิงก์ข้ามเครื่อง" — ผูกกับที่เก็บ GitHub แบบ Private ของผู้ใช้เอง */
+async function syncCard() {
+  const sc = await getSyncConfig();
+  const lastErr = await getSetting('syncLastError', '');
+  const repo = h('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'none', value: sc.repo, placeholder: 'kawpeerawat-stack/c2-coach-data' });
+  const token = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', value: '', placeholder: sc.enabled ? '(บันทึกไว้แล้ว — เว้นว่างเพื่อใช้ token เดิม)' : 'github_pat_…' });
+  const out = h('div', { class: 'notice', role: 'status', hidden: true });
+  const show = (cls, msg) => { out.hidden = false; out.className = 'notice ' + cls; out.textContent = msg; };
+  const when = (iso) => { const d = new Date(iso); return `${fmtDate(iso)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const st = getStatus();
+  const lastAt = st.lastAt || (await getSetting('syncLastAt', ''));
+  if (sc.enabled) {
+    if (lastErr) show('bad', `ซิงก์ครั้งล่าสุดไม่สำเร็จ: ${lastErr}`);
+    else show(lastAt ? 'good' : '', lastAt ? `เปิดซิงก์กับ ${sc.repo} · ซิงก์ล่าสุด ${when(lastAt)}` : `เปิดซิงก์กับ ${sc.repo} · ยังไม่ได้ซิงก์`);
+  }
+  if (syncFlash) { show('good', syncFlash); syncFlash = null; }
+  const summarize = (r) => (r ? `ซิงก์สำเร็จ · ดึงจากเครื่องอื่น ${r.pulled} รายการ · ส่งขึ้นที่เก็บ ${r.pushed} ไฟล์` : 'ซิงก์สำเร็จ');
+  async function run(fn, busy) {
+    show('', busy);
+    try { const r = await fn(); syncFlash = summarize(r); refresh(); }
+    catch (e) { show('bad', String(e.message || e)); }
+  }
+  return card('ซิงก์ข้ามเครื่อง (iPad ↔ พีซี)',
+    h('p', {}, 'ข้อมูลฝึกอยู่ในเบราว์เซอร์ของแต่ละเครื่อง จึงไม่เห็นกันเอง เปิดซิงก์เพื่อให้ผลฝึกจากเครื่องหนึ่งไปปรากฏอีกเครื่อง ข้อมูลเก็บในที่เก็บ GitHub แบบ Private ของคุณครูเอง (ไม่ผ่านเซิร์ฟเวอร์ของผู้พัฒนา)'),
+    h('h3', {}, 'ตั้งค่าครั้งเดียว (ทำครั้งแรกที่เครื่องใดเครื่องหนึ่ง)'),
+    h('ol', { class: 'sync-steps' },
+      h('li', {}, 'ที่ github.com กด New repository ตั้งชื่อเช่น ', h('code', {}, 'c2-coach-data'), ' เลือก ', h('strong', {}, 'Private'), ' และติ๊ก Add a README file'),
+      h('li', {}, 'Settings (รูปโปรไฟล์) → Developer settings → Personal access tokens → ', h('strong', {}, 'Fine-grained tokens'), ' → Generate new token'),
+      h('li', {}, 'Repository access: ', h('strong', {}, 'Only select repositories'), ' → เลือก c2-coach-data · Permissions → Repository permissions → ', h('strong', {}, 'Contents: Read and write'), ' · ตั้งวันหมดอายุตามต้องการ (หมดอายุแล้วต้องสร้างใหม่)'),
+      h('li', {}, 'คัดลอก token มาวางในช่องด้านล่างของ', h('strong', {}, 'แต่ละเครื่อง'), ' (ใช้ token ตัวเดียวกันได้) แล้วกดบันทึก')),
+    notice('bad', 'ห้ามส่ง token ในแชต ไม่ว่ากับใคร และห้ามใส่ในไฟล์โค้ดหรือที่เก็บสาธารณะ ถ้าหลุด ให้ลบที่ GitHub แล้วสร้างใหม่ แอปจะไม่ซิงก์ถ้าที่เก็บเป็น Public'),
+    field('ที่เก็บ GitHub (owner/repo)', repo),
+    field('Token', token, 'เก็บในเบราว์เซอร์นี้เท่านั้น ไม่ซิงก์ และไม่รวมในไฟล์สำรอง'),
+    h('div', { class: 'row' },
+      btn(sc.enabled ? 'บันทึกและซิงก์ตอนนี้' : 'เชื่อมต่อและซิงก์ครั้งแรก', () => {
+        const tk = token.value.trim() || sc.token;
+        return run(() => connect(repo.value, tk), 'กำลังตรวจที่เก็บและซิงก์…');
+      }, 'primary', { id: 'sync-connect' }),
+      sc.enabled && btn('ซิงก์ตอนนี้', () => run(() => syncNow(), 'กำลังซิงก์…'), '', { id: 'sync-now' }),
+      sc.enabled && btn('ปิดการซิงก์ในเครื่องนี้', async () => {
+        if (!(await confirmDialog('ปิดซิงก์ในเครื่องนี้และลบ token ออกจากเครื่อง? ข้อมูลในเครื่องและในที่เก็บยังอยู่ครบ', 'ปิดซิงก์'))) return;
+        await disconnect(); toast('ปิดซิงก์แล้ว'); refresh();
+      }, 'danger')),
+    out,
+    h('h3', {}, 'ซิงก์อะไรบ้าง'),
+    h('ul', {}, h('li', {}, 'ซิงก์: บันทึกเวลาฝึก, งานเขียน/พูด/Mediation พร้อมผลประเมินและ transcript, คลังวลี, คลังข้อผิดพลาด, ผลวัดระดับ, คะแนนข้อสอบ, ความคืบหน้า Grammar, แผนและเป้าหมาย'),
+      h('li', {}, 'ไม่ซิงก์: API key และการตั้งค่า AI (แยกตามเครื่อง), ร่างงานเขียนที่ยังไม่ส่ง'),
+      h('li', {}, 'ไฟล์เสียงไม่ถูกเก็บ: แอปเก็บเฉพาะ transcript ที่คุณครูตรวจแก้แล้ว ไม่เก็บตัวไฟล์เสียง')),
+    h('p', { class: 'muted' }, 'ซิงก์อัตโนมัติตอนเปิดแอป หลังบันทึกข้อมูลสักครู่ และเมื่อกลับมาที่แท็บนี้ การซิงก์ครั้งแรกจะรวมข้อมูลสองเครื่องเข้าด้วยกัน ไม่ลบข้อมูลฝั่งใด ถ้าแก้รายการเดียวกันสองเครื่อง ฉบับที่แก้ทีหลังจะถูกเก็บ ควรดาวน์โหลดไฟล์สำรองไว้ก่อนซิงก์ครั้งแรก'));
 }
 
 export async function render(root) {
@@ -116,6 +169,8 @@ export async function render(root) {
         btn('ทดสอบการเชื่อมต่อ', testConnection, '')),
       testOut),
 
+    await syncCard(),
+
     rawCard(),
 
     card('แผน 24 เดือน',
@@ -139,7 +194,7 @@ export async function render(root) {
       repArea, repButtons),
 
     card('สำรองและกู้คืนข้อมูล',
-      h('p', {}, 'ข้อมูลทั้งหมดอยู่ในเบราว์เซอร์นี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรสำรองอย่างน้อยสัปดาห์ละครั้ง'),
+      h('p', {}, 'ข้อมูลอยู่ในเบราว์เซอร์ของเครื่องนี้ ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง และยังไม่ได้เปิดซิงก์ ข้อมูลจะหาย ควรสำรองอย่างน้อยสัปดาห์ละครั้ง (การซิงก์ไม่ใช่การสำรอง: ถ้าลบรายการใด การลบจะตามไปทุกเครื่อง)'),
       h('p', { class: 'muted' }, cfg.lastBackupAt ? `สำรองล่าสุด: ${fmtDate(cfg.lastBackupAt)}` : 'ยังไม่เคยสำรองข้อมูล'),
       btn('ดาวน์โหลดไฟล์สำรอง (JSON)', async () => { await downloadBackup(); toast('ดาวน์โหลดไฟล์สำรองแล้ว'); refresh(); }, 'primary'),
       h('h3', {}, 'กู้คืนจากไฟล์สำรอง'),
@@ -158,7 +213,7 @@ export async function render(root) {
       })),
 
     card('ล้างข้อมูล',
-      h('p', {}, 'ลบข้อมูลทั้งหมดในเบราว์เซอร์นี้ รวมถึง API key ไม่สามารถกู้คืนได้ถ้าไม่มีไฟล์สำรอง'),
+      h('p', {}, 'ลบข้อมูลทั้งหมดในเบราว์เซอร์นี้ รวมถึง API key และ token ซิงก์ ไม่สามารถกู้คืนได้ถ้าไม่มีไฟล์สำรอง ข้อมูลที่ซิงก์ไว้ในที่เก็บ GitHub จะไม่ถูกลบ และจะกลับมาถ้าเชื่อมต่อซิงก์ใหม่'),
       btn('ลบข้อมูลทั้งหมด', async () => {
         if (!(await confirmDialog('ลบข้อมูลทั้งหมดอย่างถาวร? ควรดาวน์โหลดไฟล์สำรองก่อน', 'ลบทั้งหมด'))) return;
         await wipeAll();

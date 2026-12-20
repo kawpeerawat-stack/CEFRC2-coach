@@ -2,6 +2,7 @@
 import { STORES, DB_VERSION, getAll, get, replaceAll, setSetting } from './db.js';
 import { download } from './ui.js';
 import { todayISO } from './dates.js';
+import { DEVICE_KEYS } from './sync-engine.js';
 
 const APP = 'c2-coach';
 const FORMAT = 1;
@@ -9,8 +10,8 @@ const FORMAT = 1;
 export async function exportData() {
   const stores = {};
   for (const name of STORES) stores[name] = await getAll(name);
-  // ไม่ส่งออก API key เพื่อความปลอดภัย
-  stores.settings = stores.settings.filter((r) => r.key !== 'apiKey');
+  // ไม่ส่งออกค่าที่ผูกกับเครื่อง (API key, token ซิงก์ ฯลฯ) เพื่อความปลอดภัย
+  stores.settings = stores.settings.filter((r) => !DEVICE_KEYS.includes(r.key));
   return { app: APP, format: FORMAT, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), stores };
 }
 
@@ -30,17 +31,21 @@ export function validateBackup(obj) {
   return true;
 }
 
-/** แทนที่ข้อมูลทั้งหมดด้วยไฟล์สำรอง (คง API key ของเครื่องนี้ไว้) */
+/** แทนที่ข้อมูลทั้งหมดด้วยไฟล์สำรอง (คง API key / ค่าซิงก์ของเครื่องนี้ไว้) */
 export async function importData(obj) {
   validateBackup(obj);
-  const key = await get('settings', 'apiKey');
+  const keep = [];
+  for (const k of DEVICE_KEYS) { const row = await get('settings', k); if (row) keep.push(row); }
   const data = {};
   for (const name of STORES) data[name] = obj.stores[name] || [];
-  data.settings = data.settings.filter((r) => r.key !== 'apiKey');
-  if (key) data.settings.push(key);
+  data.settings = data.settings.filter((r) => !DEVICE_KEYS.includes(r.key)).concat(keep);
+  // ถือว่าข้อมูลในไฟล์คือฉบับที่ผู้ใช้ต้องการ: ประทับเวลาใหม่ เพื่อให้ชนะฉบับเก่าที่ค้างในที่เก็บซิงก์
+  const now = new Date().toISOString();
+  for (const name of STORES) if (name !== 'settings') for (const row of data[name]) row._u = now;
   await replaceAll(data);
   const counts = Object.fromEntries(STORES.map((n) => [n, data[n].length]));
   window.dispatchEvent(new Event('c2:config'));
+  window.dispatchEvent(new Event('c2:dirty'));
   return counts;
 }
 
