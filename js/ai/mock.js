@@ -1,4 +1,5 @@
 // Provider จำลอง: ให้แอปทำงานครบวงจรได้โดยไม่ต้องมี API key
+import { splitSentences } from '../fixer-engine.js';
 // คะแนนมาจากการนับคำแบบหยาบ ๆ เท่านั้น "ไม่ใช่การประเมินภาษา" และไม่ถูกนับเป็นหลักฐานระดับ
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sentencesOf = (t) => (t.match(/[^.!?\n]+[.!?]*/g) || []).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 3);
@@ -88,6 +89,21 @@ export async function generate({ kind, payload }) {
       chunks: hits.map(([w, r]) => ({ chunk: r, cue: `ใช้แทน "${w}"` })),
       note: hits.length ? '[จำลอง] แทนคำจากรายการตัวอย่างเท่านั้น' : '[จำลอง] ไม่พบคำในรายการตัวอย่าง — เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อให้เกลาประโยคได้จริง',
     };
+  }
+  if (kind === 'nativize') {
+    const RULES = [
+      [/\bI write email\b/i, (s) => s.replace(/\bI write email\b/i, 'I am writing an email'), 'article', 'ภาษาไทยไม่มี a/an/the และไม่ผันกริยา จึงมักเขียนว่า "write email" ตรงตัว'],
+      [/\bI am Teacher\b/, (s) => s.replace(/\bI am Teacher\b/, 'I am a teacher'), 'article', 'ภาษาไทยพูดว่า "ฉันเป็นครู" โดยไม่มี "a" ภาษาอังกฤษต้องมี a/an หน้าอาชีพ'],
+      [/\bwish you safe trip\b/i, (s) => s.replace(/\bwish you safe trip\b/i, 'wish you a safe trip'), 'article', 'ขาด "a" หน้านามนับได้เอกพจน์'],
+    ];
+    const sents = splitSentences(payload.text || '').filter((x) => x.trim().split(/\s+/).length > 3);
+    const items = [];
+    for (const s of sents) {
+      const r = RULES.find(([re]) => re.test(s));
+      if (r) { const f = r[1](s); items.push({ original: s, fixed: f, native: f, thai: '[จำลอง] ' + r[3], pattern: r[2], chunk: 'I am writing to ...', cue: 'เปิดอีเมลบอกเหตุผลที่เขียน', example: 'I am writing to ask about the schedule.' }); }
+      if (items.length >= 3) break;
+    }
+    return { summary: '[จำลอง] ตรวจได้เพียงบางรูปแบบจากกฎตัวอย่าง เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อวิเคราะห์จริง', items, isMockResult: true };
   }
   if (kind === 'challenge') {
     const n = (payload.turns || []).filter((t) => t.role === 'examiner').length;

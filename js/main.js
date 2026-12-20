@@ -13,6 +13,7 @@ import * as cambridge from './modules/cambridge.js';
 import * as listening from './modules/listening.js';
 import * as vault from './modules/vault.js';
 import * as reformulator from './modules/reformulator.js';
+import * as fixer from './modules/fixer.js';
 import * as mediation from './modules/mediation.js';
 import * as mockexam from './modules/mockexam.js';
 import * as settings from './modules/settings.js';
@@ -56,6 +57,8 @@ async function boot() {
   route('/listening/:id', listening);
   route('/vault', vault);
   route('/reformulator', reformulator);
+  route('/fixer', fixer);
+  route('/fixer/:id', fixer);
   route('/mediation', mediation);
   route('/mediation/:id', mediation);
   route('/mock', mockexam);

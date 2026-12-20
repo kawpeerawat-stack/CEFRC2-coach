@@ -1,6 +1,7 @@
 // สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ — ไม่แตะ DOM / DB (ส่งข้อมูลเข้ามา) จึงทดสอบด้วย Node ได้
-// ไม่มี API key และไม่มีเนื้อหางานเขียน/คำพูดของผู้ใช้ในสรุป (มีเฉพาะจำนวนและคะแนน)
+// ไม่มี API key และไม่มีงานเขียน/คำพูดฉบับเต็ม (มีจำนวน คะแนน และตัวอย่างข้อผิดพลาดสั้น ๆ ที่ผู้ใช้เก็บไว้ในคลัง)
 import { topicStats } from './grammar-engine.js';
+import { patternStats } from './fixer-engine.js';
 import { partStats } from './cambridge-engine.js';
 import { addDays } from './dates.js';
 
@@ -24,7 +25,7 @@ export function buildReport(d) {
 
   L.push(
     `# สรุปการฝึก C2 Coach (${APP_VERSION}) — สร้างเมื่อ ${d.today} · ช่วงข้อมูลเวลาฝึก ${days} วันล่าสุด (${since} ถึง ${d.today})`,
-    'หมายเหตุ: ไม่มี API key และไม่มีเนื้อหางานเขียน/คำพูดในสรุปนี้ ตัวเลขทั้งหมดมาจากการฝึกในแอป (ไม่ใช่ผลสอบทางการ)',
+    'หมายเหตุ: ไม่มี API key และไม่มีงานเขียน/คำพูดฉบับเต็ม แต่มีตัวอย่างข้อผิดพลาดสั้น ๆ ที่เก็บไว้ในคลัง (อาจเป็นประโยคจากงานของคุณครู) ตัวเลขทั้งหมดมาจากการฝึกในแอป (ไม่ใช่ผลสอบทางการ)',
     '',
     '[คำขอถึง Claude] โปรดวิจารณ์การฝึกของฉันอย่างตรงไปตรงมาจากข้อมูลด้านล่าง ไม่ต้องเอาใจ: (1) จุดอ่อนที่ข้อมูลสนับสนุนจริง (2) สิ่งที่ควรเพิ่ม ลด หรือเปลี่ยนในการฝึกและในแอป (3) สิ่งที่ข้อมูลยังไม่พอจะสรุป — โปรดแยกให้ชัดว่าข้อไหน "ข้อมูลบอกชัด" และข้อไหน "เป็นการเดา"');
 
@@ -90,6 +91,8 @@ export function buildReport(d) {
   errs.slice(0, 12).forEach((e) => L.push(`- ×${e.count} [${e.category}] ${cut(e.wrong)} → ${cut(e.correct)}`));
   const cats = {};
   errs.forEach((e) => { cats[e.category] = (cats[e.category] || 0) + e.count; });
+  const thaiPat = patternStats(d.submissions.filter((s) => s.module === 'fixer' && !s.output?.isMock));
+  if (thaiPat.length) L.push(`- รูปแบบอิทธิพลภาษาไทยที่ AI พบจาก "ประโยคของฉัน": ${thaiPat.map((x) => `${x.label} ${x.count}`).join(' · ')}`);
   if (errs.length) L.push(`- รวมจำนวนครั้งที่ผิดแยกหมวด: ${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 
   /* 6) คลังวลี */

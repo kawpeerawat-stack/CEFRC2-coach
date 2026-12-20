@@ -12,6 +12,7 @@ export const NAV = [
   { href: '#/listening', label: 'ฟัง', icon: '🎧' },
   { href: '#/vault', label: 'คลัง', icon: '🗂️', primary: true },
   { href: '#/reformulator', label: 'เกลาประโยค', icon: '🔧' },
+  { href: '#/fixer', label: 'ประโยคของฉัน', icon: '🪄' },
   { href: '#/mediation', label: 'Mediation', icon: '🔁' },
   { href: '#/mock', label: 'ข้อสอบจำลอง', icon: '⏱️' },
   { href: '#/settings', label: 'ตั้งค่า', icon: '⚙️' },

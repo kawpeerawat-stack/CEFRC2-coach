@@ -82,5 +82,6 @@ export function renderResult(result, { locked = false, level = '', sourceId = nu
   }
 
   if (result.nextAction) root.append(h('h3', {}, 'ขั้นต่อไป'), h('p', {}, result.nextAction));
+  if (sourceId) root.append(h('p', {}, h('a', { href: '#/fixer/' + sourceId, class: 'btn small' }, '🪄 หยิบประโยคจากงานนี้มาเกลาเป็นสำนวนเจ้าของภาษา')));
   return root;
 }
