@@ -16,7 +16,8 @@ export const skillName = (id) => SKILLS.find((x) => x.id === id)?.th || id;
 export const DEFAULTS = {
   provider: 'mock',            // 'mock' | 'claude'
   apiKey: '',                  // เก็บเฉพาะในเบราว์เซอร์นี้ และไม่ถูกส่งออกไปกับไฟล์สำรอง
-  model: 'claude-sonnet-5-5',  // แก้ได้ในหน้าตั้งค่า
+  model: 'claude-opus-5-5',    // แก้ได้ในหน้าตั้งค่า
+  effort: 'high',              // ระดับความพยายามของ AI: low | medium | high | xhigh | max | off (ไม่ส่งค่า)
   speechLang: 'en-GB',
   planStart: null,             // ตั้งเป็นวันที่เปิดแอปครั้งแรก
   weeklyHours: 9,

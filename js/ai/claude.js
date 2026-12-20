@@ -3,19 +3,55 @@ import { buildRatePrompt, buildGeneratePrompt } from './prompts.js';
 
 const ENDPOINT = 'https://api.anthropic.com/v1/messages';
 
-async function call(cfg, { system, user }, maxTokens = 4000) {
+export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
+// เพดานคำตอบเมื่อส่ง effort: max_tokens นับรวม "ส่วนที่โมเดลคิด" ด้วย (จ่ายตามที่ใช้จริง) จึงต้องตั้งสูงกว่าเดิมมาก
+const EFFORT_MAX_TOKENS = 16000;
+const EFFORT_PING_TOKENS = 512;
+
+/** โมเดลรุ่น 5 ขึ้นไป (Opus/Sonnet/Fable/Haiku/Mythos) รองรับ output_config.effort ตามเอกสาร API รุ่นเก่ากว่านั้นไม่ส่ง */
+export function supportsEffort(model) {
+  return /^claude-(opus|sonnet|fable|haiku|mythos)-([5-9])/i.test(String(model || '').trim());
+}
+/** คืนระดับ effort ที่จะส่ง หรือ '' ถ้าไม่ส่ง (ปิดไว้ / โมเดลไม่รองรับ) */
+export function effortToSend(cfg) {
+  const e = String(cfg.effort ?? 'high').toLowerCase();
+  if (!EFFORT_LEVELS.includes(e)) return '';
+  return supportsEffort(cfg.model) ? e : '';
+}
+
+async function post(cfg, { system, user }, maxTokens, effort) {
+  const body = { model: cfg.model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: 'user', content: user }] };
+  if (effort) body.output_config = { effort };
+  return fetch(ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': cfg.apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function call(cfg, prompt, maxTokens = 4000, { ping = false } = {}) {
+  let effort = effortToSend(cfg);
+  let effortNote = effort || (cfg.effort === 'off' ? 'off' : '');   // บันทึกไว้แสดงในหน้าตั้งค่า
+  // โมเดลรุ่น 5 คิดก่อนตอบเป็นค่าเริ่มต้น (แม้ปิด effort) และส่วนที่คิดนับรวมใน max_tokens จึงขยายเพดานทุกครั้งที่เป็นรุ่น 5
+  const tokens = supportsEffort(cfg.model) ? (ping ? EFFORT_PING_TOKENS : Math.max(maxTokens, EFFORT_MAX_TOKENS)) : maxTokens;
   let res;
   try {
-    res = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': cfg.apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: 'user', content: user }] }),
-    });
+    res = await post(cfg, prompt, tokens, effort);
+    // ถ้า API ปฏิเสธเพราะ effort (400) ให้ลองอีกครั้งโดยไม่ส่ง แล้วจดไว้ว่าถูกถอดออก เพื่อไม่ให้ผู้ใช้เข้าใจผิดว่ากำลังใช้ effort อยู่
+    if (res.status === 400 && effort) {
+      let d = '';
+      try { d = (await res.clone().json())?.error?.message || ''; } catch { /* ignore */ }
+      if (/output_config|effort/i.test(d)) {
+        effort = '';
+        effortNote = 'dropped';
+        res = await post(cfg, prompt, tokens, '');
+      }
+    }
   } catch {
     throw new Error('เชื่อมต่อ Claude API ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ (งานที่พิมพ์ไว้ยังอยู่)');
   }
@@ -27,7 +63,7 @@ async function call(cfg, { system, user }, maxTokens = 4000) {
   }
   const data = await res.json();
   const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-  rememberRaw({ text, stop: data.stop_reason || '', model: data.model || cfg.model, usage: data.usage || null, at: new Date().toISOString() });
+  rememberRaw({ text, stop: data.stop_reason || '', model: data.model || cfg.model, usage: data.usage || null, effort: effortNote, at: new Date().toISOString() });
   return text;
 }
 
@@ -91,6 +127,6 @@ export async function generate({ kind, payload, cfg }) {
 /** ทดสอบการเชื่อมต่อด้วยคำขอสั้นมาก (ค่าใช้จ่ายน้อยกว่าหนึ่งสตางค์) คืน { ok:true } หรือโยนข้อผิดพลาดพร้อมคำอธิบาย */
 export async function ping(cfg) {
   if (!cfg.apiKey) throw new Error('ยังไม่ได้ใส่ API key');
-  const text = await call(cfg, { system: '', user: 'Reply with the single word: OK' }, 16);
-  return { ok: true, reply: text.trim().slice(0, 40) };
+  const text = await call(cfg, { system: '', user: 'Reply with the single word: OK' }, 16, { ping: true });
+  return { ok: true, reply: text.trim().slice(0, 40), effort: getLastRaw()?.effort || '' };
 }

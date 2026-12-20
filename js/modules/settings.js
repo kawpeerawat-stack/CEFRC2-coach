@@ -92,6 +92,7 @@ export async function render(root) {
   const provider = select([['mock', 'โหมดจำลอง (ไม่ใช้ AI จริง)'], ['claude', 'Claude API']], cfg.provider);
   const apiKey = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', value: cfg.apiKey, placeholder: 'sk-ant-…' });
   const model = h('input', { type: 'text', spellcheck: 'false', value: cfg.model });
+  const effort = select([['high', 'high — ละเอียด (แนะนำ)'], ['medium', 'medium'], ['xhigh', 'xhigh — ละเอียดมาก ช้าและแพงขึ้น'], ['max', 'max — สูงสุด'], ['low', 'low — เร็วและถูกสุด'], ['off', 'ไม่ส่งค่านี้ (ใช้ค่าเริ่มต้นของโมเดล)']], cfg.effort || 'high');
   // เลือก Claude API ให้อัตโนมัติเมื่อกรอก key (ลดความผิดพลาดที่ลืมสลับจากโหมดจำลอง)
   apiKey.addEventListener('input', () => { if (apiKey.value.trim() && provider.value === 'mock') provider.value = 'claude'; });
   const aiStatus = h('div', { class: 'notice', role: 'status' });
@@ -108,8 +109,9 @@ export async function render(root) {
     const key = apiKey.value.trim(); const mdl = model.value.trim() || cfg.model;
     testOut.hidden = false; testOut.className = 'notice'; testOut.textContent = 'กำลังทดสอบ…';
     try {
-      const r = await ping({ apiKey: key, model: mdl });
-      testOut.className = 'notice good'; testOut.textContent = `เชื่อมต่อสำเร็จ · โมเดล ${mdl} ตอบกลับ "${r.reply}" · ถ้ายังเห็นโหมดจำลอง ให้กด "บันทึกการตั้งค่า AI"`;
+      const r = await ping({ apiKey: key, model: mdl, effort: effort.value });
+      const ef = r.effort === 'dropped' ? ' · ⚠ API ไม่รับค่า effort จึงทดสอบโดยไม่ส่ง (ผลประเมินจริงจะใช้ค่าเริ่มต้นของโมเดล ไม่ใช่ที่ตั้งไว้)' : r.effort && r.effort !== 'off' ? ` · effort: ${r.effort}` : '';
+      testOut.className = 'notice ' + (r.effort === 'dropped' ? 'warn' : 'good'); testOut.textContent = `เชื่อมต่อสำเร็จ · โมเดล ${mdl} ตอบกลับ "${r.reply}"${ef} · ถ้ายังเห็นโหมดจำลอง ให้กด "บันทึกการตั้งค่า AI"`;
     } catch (e) { testOut.className = 'notice bad'; testOut.textContent = String(e.message || e); }
   }
   // คำตอบดิบล่าสุดจาก AI (ไว้ไล่หาสาเหตุเมื่ออ่านผลไม่ได้) — อยู่ในแท็บนี้เท่านั้น ไม่เข้าไฟล์สำรอง
@@ -120,7 +122,7 @@ export async function render(root) {
     area.value = r.text;
     const u = r.usage ? ` · token เข้า ${r.usage.input_tokens ?? '?'} / ออก ${r.usage.output_tokens ?? '?'}` : '';
     return card('ข้อผิดพลาดล่าสุดของ AI',
-      h('p', { class: 'muted' }, `คำตอบล่าสุดเมื่อ ${r.at.slice(11, 19)} UTC · โมเดล ${r.model} · หยุดเพราะ: ${r.stop || '—'}${u} · ยาว ${r.text.length} ตัวอักษร`),
+      h('p', { class: 'muted' }, `คำตอบล่าสุดเมื่อ ${r.at.slice(11, 19)} UTC · โมเดล ${r.model}${r.effort ? ` · effort: ${r.effort === 'dropped' ? 'ไม่ได้ส่ง (API ปฏิเสธ)' : r.effort === 'off' ? 'ปิด' : r.effort}` : ''} · หยุดเพราะ: ${r.stop || '—'}${u} · ยาว ${r.text.length} ตัวอักษร`),
       h('p', { class: 'muted' }, 'ถ้าผลประเมินอ่านไม่ได้ กดคัดลอกแล้วส่งให้ Claude ดูสาเหตุ (ข้อความนี้มีงานเขียนของคุณครู ไม่มี API key)'),
       area,
       btn('คัดลอกคำตอบดิบ', async () => { try { await navigator.clipboard.writeText(r.text); toast('คัดลอกแล้ว'); } catch { area.select(); toast('กด Ctrl+C เพื่อคัดลอก'); } }, ''));
@@ -154,14 +156,15 @@ export async function render(root) {
     card('ผู้ประเมิน (AI)',
       field('ผู้ให้บริการ', provider),
       field('API key', apiKey, 'เก็บไว้ในเบราว์เซอร์นี้เท่านั้น และไม่ถูกรวมในไฟล์สำรอง'),
-      field('ชื่อโมเดล', model, 'เปลี่ยนได้เมื่อมีโมเดลรุ่นใหม่'),
+      field('ชื่อโมเดล', model, 'เปลี่ยนได้เมื่อมีโมเดลรุ่นใหม่ เช่น claude-opus-5-5'),
+      field('ระดับ effort ของ AI', effort, 'ใช้กับโมเดลรุ่น 5 ขึ้นไป ยิ่งสูงยิ่งละเอียดแต่ช้าและใช้ token มากขึ้น ถ้าไม่ส่ง Opus 5.5 จะทำงานที่ระดับ medium'),
       field('สำเนียงสำหรับระบบถอดเสียงและเสียงอ่าน', speechLang),
       aiStatus,
       notice('', 'ผู้ที่เข้าถึงอุปกรณ์นี้ได้จะอ่าน API key ได้ ควรใช้ key ที่ตั้งวงเงินจำกัดไว้ และอย่าใช้แอปนี้บนเครื่องสาธารณะ ค่าใช้จ่ายคิดตามการใช้งานจริงของ key นั้น'),
       h('div', { class: 'row' },
         btn('บันทึกการตั้งค่า AI', async () => {
           if (provider.value === 'claude' && !apiKey.value.trim()) { toast('ใส่ API key ก่อนเลือก Claude API'); return; }
-          await saveConfig({ provider: provider.value, apiKey: apiKey.value.trim(), model: model.value.trim() || cfg.model, speechLang: speechLang.value });
+          await saveConfig({ provider: provider.value, apiKey: apiKey.value.trim(), model: model.value.trim() || cfg.model, effort: effort.value, speechLang: speechLang.value });
           saved = { provider: provider.value, model: model.value.trim() || cfg.model };
           paintStatus();
           toast(provider.value === 'claude' ? 'บันทึกแล้ว — ตอนนี้ใช้ Claude API' : 'บันทึกแล้ว — ยังเป็นโหมดจำลอง');
