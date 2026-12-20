@@ -9,7 +9,7 @@ import { loadConfig, saveConfig, SKILLS, LEVELS } from '../config.js';
 import { downloadBackup, importData, wipeAll } from '../backup.js';
 import { fmtDate, todayISO } from '../dates.js';
 import { refresh } from '../router.js';
-import { ping } from '../ai/claude.js';
+import { ping, getLastRaw } from '../ai/claude.js';
 import { planTotalHours } from '../planner.js';
 
 export const title = 'ตั้งค่า';
@@ -59,6 +59,19 @@ export async function render(root) {
       testOut.className = 'notice good'; testOut.textContent = `เชื่อมต่อสำเร็จ · โมเดล ${mdl} ตอบกลับ "${r.reply}" · ถ้ายังเห็นโหมดจำลอง ให้กด "บันทึกการตั้งค่า AI"`;
     } catch (e) { testOut.className = 'notice bad'; testOut.textContent = String(e.message || e); }
   }
+  // คำตอบดิบล่าสุดจาก AI (ไว้ไล่หาสาเหตุเมื่ออ่านผลไม่ได้) — อยู่ในแท็บนี้เท่านั้น ไม่เข้าไฟล์สำรอง
+  function rawCard() {
+    const r = getLastRaw();
+    if (!r) return card('ข้อผิดพลาดล่าสุดของ AI', h('p', { class: 'muted' }, 'ยังไม่มีคำตอบจาก AI ในแท็บนี้'));
+    const area = h('textarea', { readonly: true, rows: 8, 'aria-label': 'คำตอบดิบจาก AI' });
+    area.value = r.text;
+    const u = r.usage ? ` · token เข้า ${r.usage.input_tokens ?? '?'} / ออก ${r.usage.output_tokens ?? '?'}` : '';
+    return card('ข้อผิดพลาดล่าสุดของ AI',
+      h('p', { class: 'muted' }, `คำตอบล่าสุดเมื่อ ${r.at.slice(11, 19)} UTC · โมเดล ${r.model} · หยุดเพราะ: ${r.stop || '—'}${u} · ยาว ${r.text.length} ตัวอักษร`),
+      h('p', { class: 'muted' }, 'ถ้าผลประเมินอ่านไม่ได้ กดคัดลอกแล้วส่งให้ Claude ดูสาเหตุ (ข้อความนี้มีงานเขียนของคุณครู ไม่มี API key)'),
+      area,
+      btn('คัดลอกคำตอบดิบ', async () => { try { await navigator.clipboard.writeText(r.text); toast('คัดลอกแล้ว'); } catch { area.select(); toast('กด Ctrl+C เพื่อคัดลอก'); } }, ''));
+  }
   const speechLang = select([['en-GB', 'English (UK)'], ['en-US', 'English (US)'], ['en-AU', 'English (Australia)']], cfg.speechLang);
 
   // --- แผน ---
@@ -102,6 +115,8 @@ export async function render(root) {
         }, 'primary'),
         btn('ทดสอบการเชื่อมต่อ', testConnection, '')),
       testOut),
+
+    rawCard(),
 
     card('แผน 24 เดือน',
       h('div', { class: 'grid' }, field('วันเริ่มแผน', planStart), field('ชั่วโมงต่อสัปดาห์', weeklyHours), field('ระดับเริ่มต้น', startLevel)),
