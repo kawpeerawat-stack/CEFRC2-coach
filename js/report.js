@@ -5,6 +5,8 @@ import { patternStats } from './fixer-engine.js';
 import { partStats } from './cambridge-engine.js';
 import { addDays } from './dates.js';
 import { drillStats, topConfusions } from './drill-engine.js';
+import { labStats, overuse } from './frames-engine.js';
+import { fnById } from './data/frames.js';
 
 export const APP_VERSION = 'v3';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -14,7 +16,7 @@ const cut = (s, n = 110) => (String(s).length > n ? String(s).slice(0, n - 1) + 
 const day = (iso) => String(iso || '').slice(0, 10);
 
 /**
- * @param d { today, days, sessions, attempts, errors, vault, drills?, submissions, grammarProgress, grammarFlags,
+ * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, submissions, grammarProgress, grammarFlags,
  *            readingItems, camTasks, camParts, grammarItems, grammarTopics }
  */
 export function buildReport(d) {
@@ -111,6 +113,19 @@ export function buildReport(d) {
     L.push(`- ประโยคทั้งหมด ${ds.total} · ผ่านแล้ว ${ds.passed} · กำลังเรียน ${ds.learning} · ถึงกำหนดวันนี้ ${ds.due}`);
     if (ds.topMisses.length) L.push(`- คำที่พลาดบ่อย: ${ds.topMisses.slice(0, 6).map((m) => `${m.word} ×${m.count}`).join(' · ')}`);
     if (conf.length) L.push(`- คำที่ตั้งใจพูด→ระบบฟังเป็น (ตัวชี้จากเครื่องถอดเสียง ไม่ใช่คะแนนออกเสียง): ${conf.map((c) => `${c.target}→${c.heard} ×${c.count}`).join(' · ')}`);
+  }
+
+  /* 6.6) Frame Lab (ไม่ใส่เนื้อประโยค/คำที่เติม มีแค่จำนวน ชื่อโครง และหน้าที่ที่ใช้โครงเดียวซ้ำ) */
+  if ((d.framelog || []).length) {
+    const fl = labStats(d.framelog);
+    const ow = overuse(d.framelog);
+    const fOver = ow.filter((w) => w.kind === 'frame');
+    const sOver = ow.filter((w) => w.kind === 'slot');
+    section('6.6) Frame Lab (จำโครง เติมช่องเอง)');
+    L.push(`- ฝึกแล้ว ${fl.rounds} รอบ (${fl.attempts} คำตอบ) · จำโครงได้แล้ว ${fl.learned}/${fl.total} · เคยใช้แต่ยังไม่แม่น ${fl.seen} · ${fl.recentN} คำตอบล่าสุดผ่านด้านโครงสร้าง ${fl.recentOk}`);
+    L.push('- หมายเหตุ: "ผ่าน" = ใช้โครงถูกและเติมช่องครบเท่านั้น ไม่ได้ตัดสินว่าคำที่เติมถูกหรือเป็นธรรมชาติ');
+    if (fOver.length) L.push(`- ใช้โครงเดียวซ้ำเกินไป: ${fOver.map((w) => `${fnById(w.fn).en} → ${w.frameId} (${w.count}/${w.of})`).join(' · ')}`);
+    if (sOver.length) L.push(`- เติมช่องด้วยข้อความเดิมซ้ำ ${sOver.length} แบบ (ไม่แสดงเนื้อหา)`);
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

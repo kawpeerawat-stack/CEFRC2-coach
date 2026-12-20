@@ -21,11 +21,15 @@ const MIGRATIONS = [
   (db) => {
     db.createObjectStore('drills', { keyPath: 'id' }).createIndex('due', 'due');
   },
-  // v3 — ตัวอย่าง: (db, tx) => { tx.objectStore('vault').createIndex('level', 'level'); },
+  // v3 — ประวัติการฝึก Frame Lab (โมดูล frames)
+  (db) => {
+    db.createObjectStore('framelog', { keyPath: 'id' }).createIndex('at', 'at');
+  },
+  // v4 — ตัวอย่าง: (db, tx) => { tx.objectStore('vault').createIndex('level', 'level'); },
 ];
 
 export const DB_VERSION = MIGRATIONS.length;
-export const STORES = ['settings', 'sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills'];
+export const STORES = ['settings', 'sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog'];
 
 let dbPromise;
 export function openDB() {

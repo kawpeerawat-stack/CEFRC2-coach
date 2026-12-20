@@ -110,6 +110,20 @@ export async function generate({ kind, payload }) {
     }
     return { summary: '[จำลอง] ตรวจได้เพียงบางรูปแบบจากกฎตัวอย่าง เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อวิเคราะห์จริง', items, isMockResult: true };
   }
+  if (kind === 'framecheck') {
+    const SLIPS_FC = [
+      [/\bto (moving|making|sending|giving|taking|helping|doing|going|checking|reviewing|using|having)\b/i, 'หลัง to / could / should ใช้กริยารูปธรรมดา (V1) ไม่เติม -ing',
+        (s, m) => s.replace(m[0], 'to ' + ({ moving: 'move', making: 'make', sending: 'send', giving: 'give', taking: 'take', helping: 'help', doing: 'do', going: 'go', checking: 'check', reviewing: 'review', using: 'use', having: 'have' })[m[1].toLowerCase()])],
+      [/\bworth to (\w+)/i, 'worth ตามด้วยกริยา -ing ไม่ใช่ to + V1', (s) => s.replace(/worth to (\w+)/i, (x, v) => 'worth ' + (/[^aeiou]e$/i.test(v) ? v.slice(0, -1) : v) + 'ing')],
+      [/\bdiscuss about\b/i, 'discuss ไม่ต้องตามด้วย about', (s) => s.replace(/discuss about/i, 'discuss')],
+    ];
+    const items = (payload.items || []).map((x) => {
+      const hit = SLIPS_FC.map(([re, why, fix]) => { const m = x.text.match(re); return m && { span: m[0], why, fixed: fix(x.text, m) }; }).find(Boolean);
+      return hit ? { i: x.i, ok: false, issues: [{ span: hit.span, why: '[จำลอง] ' + hit.why }], fixed: hit.fixed, native: hit.fixed, thai: '[จำลอง] พบจากกฎตัวอย่างเท่านั้น' }
+        : { i: x.i, ok: true, issues: [], fixed: '', native: '', thai: '' };
+    });
+    return { summary: '[จำลอง] ตรวจได้เพียงไม่กี่รูปแบบจากกฎตัวอย่าง เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อให้ตรวจเนื้อหาในช่องจริง', items };
+  }
   if (kind === 'challenge') {
     const n = (payload.turns || []).filter((t) => t.role === 'examiner').length;
     return { question: CHALLENGES[n % CHALLENGES.length] };

@@ -16,6 +16,7 @@ import * as vault from './modules/vault.js';
 import * as reformulator from './modules/reformulator.js';
 import * as fixer from './modules/fixer.js';
 import * as drill from './modules/drill.js';
+import * as frames from './modules/frames.js';
 import * as mediation from './modules/mediation.js';
 import * as mockexam from './modules/mockexam.js';
 import * as settings from './modules/settings.js';
@@ -79,6 +80,7 @@ async function boot() {
   route('/fixer/:id', fixer);
   route('/drill', drill);
   route('/drill/:id', drill);
+  route('/frames', frames);
   route('/mediation', mediation);
   route('/mediation/:id', mediation);
   route('/mock', mockexam);

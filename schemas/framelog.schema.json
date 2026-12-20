@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "framelog.schema.json",
+  "title": "Frame Lab attempt",
+  "description": "หนึ่งครั้งที่ตรวจคำตอบใน Frame Lab (store: framelog) · ใช้คำนวณสถานะ 'จำโครงได้แล้ว' และเตือนการใช้โครง/ข้อความเดิมซ้ำ",
+  "type": "object",
+  "required": ["id", "at", "day", "session", "scenario", "fn", "ok", "mode", "text"],
+  "properties": {
+    "id": { "type": "string" },
+    "at": { "type": "string", "format": "date-time" },
+    "day": { "type": "string", "format": "date" },
+    "session": { "type": "string", "description": "รหัสรอบฝึก (หนึ่งรอบมี 3 หน้าที่)" },
+    "scenario": { "type": "string", "description": "id สถานการณ์ใน js/data/frames.js" },
+    "fn": { "type": "string", "description": "หน้าที่ภาษาที่โจทย์ถาม" },
+    "suggested": { "type": "string", "description": "โครงที่แอปแนะนำให้ลองรอบนี้ (ใช้น้อยที่สุด)" },
+    "frame": { "type": ["string", "null"], "description": "โครงที่ตรวจพบในคำตอบ (null = ไม่พบโครง)" },
+    "onTarget": { "type": "boolean", "description": "โครงที่พบเป็นของหน้าที่ที่ถาม" },
+    "ok": { "type": "boolean", "description": "ผ่านด้านโครงสร้าง (ไม่ได้ตัดสินความถูกต้องของคำที่เติม)" },
+    "hidden": { "type": "boolean", "description": "ตอบโดยยังไม่เห็นโครง (นับเป็นการจำเอง)" },
+    "mode": { "enum": ["type", "speak"] },
+    "text": { "type": "string" },
+    "slots": { "type": "array", "items": { "type": "string" }, "description": "ข้อความที่เติมในแต่ละช่อง" },
+    "issues": { "type": "array", "items": { "type": "string" }, "description": "slot-short | copied | slot-v1 | slot-ing" },
+    "words": { "type": "integer" },
+    "_u": { "type": "string", "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)" }
+  }
+}
