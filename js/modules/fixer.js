@@ -5,6 +5,7 @@ import { getAll, put } from '../db.js';
 import { loadConfig } from '../config.js';
 import { ai } from '../ai/index.js';
 import { addCard, addError } from '../vault-api.js';
+import { addDrills } from '../drill-api.js';
 import { findTask } from '../data/tasks.js';
 import { fmtDate } from '../dates.js';
 import { splitSentences, verifyItems, patternStats, patternLabel, patternCategory, MAX_ITEMS, MAX_CHARS, NOTHING_TO_FIX } from '../fixer-engine.js';
@@ -19,7 +20,9 @@ const subLabel = (s) => {
   return `${fmtDate(s.createdAt)} · ${MODULE_TH[s.module] || s.module} · ${t?.title || s.taskId || ''} · ฉบับ ${s.version || 1}`;
 };
 
-function itemCard(it, i, { hide, sourceId, level }) {
+const drillOf = (it, source) => ({ text: it.native || it.fixed, original: it.original, thai: it.thai, cue: it.cue, watch: it.watch || [], source });
+
+function itemCard(it, i, { hide, sourceId, level, drillSource }) {
   const reveal = h('div', { hidden: hide });
   const saved = { chunk: false, err: false };
   reveal.append(
@@ -27,9 +30,17 @@ function itemCard(it, i, { hide, sourceId, level }) {
     it.native && it.native !== it.fixed && h('div', {}, h('div', { class: 'muted' }, '✨ แบบเจ้าของภาษา'), h('blockquote', { lang: 'en', class: 'native' }, it.native)),
     it.native === it.fixed && h('p', { class: 'muted' }, 'ประโยคที่แก้แล้วเป็นธรรมชาติอยู่แล้ว'),
     it.thai && h('div', { class: 'notice' }, h('strong', {}, '🇹🇭 ทำไมถึงฟังไม่เป็นธรรมชาติ: '), it.thai),
+    (it.watch || []).length > 0 && h('div', {}, h('div', { class: 'muted' }, '🔈 คำที่คนไทยมักออกเสียงพลาด (คำแนะนำทั่วไป ไม่ได้วัดจากเสียงของคุณครู)'),
+      h('ul', {}, it.watch.map((w) => h('li', {}, h('strong', { lang: 'en' }, w.word), w.tip ? ' — ' + w.tip : '')))),
     it.chunk && h('p', {}, h('strong', {}, 'โครงสร้างที่ควรเก็บ: '), h('span', { lang: 'en', class: 'en' }, it.chunk), it.cue ? ' — ' + it.cue : '',
       it.example && h('div', { class: 'muted', lang: 'en' }, 'ตัวอย่างใหม่: ' + it.example)),
     h('div', { class: 'row' },
+      btn('🗣 ส่งไปฝึกพูด/พิมพ์ตามจนผ่าน', async (ev) => {
+        if (saved.drill) return;
+        const r = await addDrills([drillOf(it, drillSource)]);
+        saved.drill = true; ev.target.disabled = true;
+        toast(r.added ? 'ส่งไปฝึกแล้ว — เปิดหน้า "ฝึกพูดจนผ่าน"' : r.duplicate ? 'มีประโยคนี้ในชุดฝึกอยู่แล้ว' : 'ประโยคสั้นหรือยาวเกินไปสำหรับการฝึก');
+      }, 'small primary', { 'data-act': 'drill' }),
       it.chunk && btn('ส่งวลีเข้าคลัง', async (ev) => {
         if (saved.chunk) return;
         const { duplicate } = await addCard({ chunk: it.chunk, cue: it.cue || 'ใช้แทน: ' + it.original.slice(0, 60), example: it.example || it.native, level, source: 'fixer' });
@@ -66,6 +77,11 @@ function results(out, ctx) {
     out.dropped > 0 && h('p', { class: 'muted' }, `ตัดออก ${out.dropped} รายการ เพราะอ้างประโยคที่ไม่อยู่ในงานจริง ซ้ำ หรือไม่มีอะไรต้องแก้`),
     items.length === 0 ? h('p', {}, NOTHING_TO_FIX)
       : h('ol', { class: 'list' }, items.map((it, i) => itemCard(it, i, ctx))),
+    items.length > 0 && h('p', {}, btn('🗣 ส่งทุกประโยคไปฝึกพูด/พิมพ์ตามจนผ่าน', async (ev) => {
+      const r = await addDrills(items.map((it) => drillOf(it, ctx.drillSource)));
+      ev.target.disabled = true;
+      toast(`ส่งไปฝึกแล้ว ${r.added} ประโยค (ซ้ำ ${r.duplicate} · ข้าม ${r.rejected})`);
+    }, 'primary', { 'data-act': 'drill-all' }), ' ', h('a', { href: '#/drill', class: 'btn small' }, 'เปิดหน้าฝึก')),
     items.length > 1 && btn('เก็บทั้งหมดลงคลัง (วลี + ข้อผิดพลาด)', async (ev) => {
       let c = 0; let e = 0;
       for (const it of items) {
@@ -91,6 +107,7 @@ export async function render(root, params = {}) {
   const preview = h('div');
   const picker = h('div');
   const hideBox = h('input', { type: 'checkbox', checked: true });
+  const speechBox = h('input', { type: 'checkbox', checked: !!pick && pick.module === 'speaking' });
   const modeAuto = h('input', { type: 'radio', name: 'fx-mode', checked: true });
   const modeSel = h('input', { type: 'radio', name: 'fx-mode' });
   const out = h('div');
@@ -102,6 +119,7 @@ export async function render(root, params = {}) {
   function paintSource() {
     const { text, sub } = current();
     paste.hidden = sel.value !== '__paste';
+    speechBox.checked = !!sub && sub.module === 'speaking';
     fill(preview, sub && h('details', {}, h('summary', {}, `ดูข้อความต้นฉบับ (${text.split(/\s+/).filter(Boolean).length} คำ)`), h('blockquote', { lang: 'en', style: 'white-space:pre-wrap' }, text)));
     paintPicker();
   }
@@ -135,11 +153,12 @@ export async function render(root, params = {}) {
     const context = task ? `${task.type} (${task.level}): ${task.prompt}` : '';
     go.disabled = true; status.textContent = 'กำลังวิเคราะห์…';
     try {
-      const res = await ai.generate('nativize', { text, only, max: MAX_ITEMS, level: cfg.startLevel, context });
+      const speech = speechBox.checked;
+      const res = await ai.generate('nativize', { text, only, max: MAX_ITEMS, level: cfg.startLevel, context: speech && !context ? 'a transcript of the learner\'s own speech' : context, speech });
       const v = verifyItems(res.items, text.slice(0, MAX_CHARS), MAX_ITEMS);
       const output = { summary: String(res.summary || ''), items: v.items, dropped: v.dropped, isMock: !!res.isMock };
-      await put('submissions', { id: uid(), rootId: null, version: 1, module: 'fixer', skill: 'writing', taskId: sub ? sub.id : null, taskType: 'sentence-fix', level: '', text, output, result: null, createdAt: new Date().toISOString() });
-      fill(out, results(output, { hide: hideBox.checked, sourceId: sub ? sub.id : null, level: cfg.startLevel }));
+      await put('submissions', { id: uid(), rootId: null, version: 1, module: 'fixer', skill: speech ? 'speaking' : 'writing', taskId: sub ? sub.id : null, taskType: 'sentence-fix', level: '', text, output, speech, result: null, createdAt: new Date().toISOString() });
+      fill(out, results(output, { hide: hideBox.checked, sourceId: sub ? sub.id : null, level: cfg.startLevel, drillSource: { kind: 'fixer', id: sub ? sub.id : '' } }));
       out.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     } catch (err) { toast(err.message, 7000); }
     go.disabled = false; status.textContent = '';
@@ -160,6 +179,7 @@ export async function render(root, params = {}) {
       h('label', { class: 'opt' }, modeSel, h('span', {}, 'ฉันเลือกประโยคเอง')),
       picker,
       h('label', { class: 'opt' }, hideBox, h('span', {}, 'ซ่อนเฉลยจนกว่าจะลองแก้เอง (ช่วยให้จำได้ดีกว่า)')),
+      h('label', { class: 'opt' }, speechBox, h('span', {}, 'ข้อความนี้คือสิ่งที่ฉันพูด (แก้เป็นสำนวนภาษาพูดที่สั้นพอจำได้ และแนะนำคำที่ควรระวังเรื่องเสียง)')),
       h('div', { class: 'row' }, go, status),
       h('p', { class: 'muted' }, 'เรียก AI 1 ครั้งต่อการวิเคราะห์ ข้อความถูกส่งไปที่ Anthropic ตามที่ตั้งค่า')),
     out,

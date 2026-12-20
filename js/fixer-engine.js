@@ -46,6 +46,18 @@ export function splitSentences(text) {
 
 export const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
+/** คำที่ควรระวังเรื่องออกเสียง (จาก AI — เป็นคำแนะนำทั่วไป ไม่ได้วัดจากเสียงของผู้เรียน) ไม่เกิน 3 คำ และต้องเป็นคำจริงจากประโยค */
+export function cleanWatch(raw) {
+  const out = [];
+  for (const w of Array.isArray(raw) ? raw : []) {
+    const word = String(w?.word || '').trim().replace(/[^\p{L}'\- ]/gu, '');
+    if (!word || word.split(/\s+/).length > 2 || out.some((x) => x.word.toLowerCase() === word.toLowerCase())) continue;
+    out.push({ word, tip: String(w?.tip || '').trim().slice(0, 140) });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 /**
  * ตรวจผลจาก AI: ต้องมี original ที่ "อยู่ในงานจริง" (กันประโยคที่ AI แต่งขึ้นเอง),
  * ต้องมีคำตอบอย่างน้อยหนึ่งแบบ, ตัดข้อซ้ำและข้อที่ไม่ได้เปลี่ยนอะไร
@@ -71,6 +83,7 @@ export function verifyItems(rawItems, sourceText, max = MAX_ITEMS) {
       chunk: String(it.chunk || '').trim(),
       cue: String(it.cue || '').trim(),
       example: String(it.example || '').trim(),
+      watch: cleanWatch(it.watch),
     });
     if (items.length >= max) { dropped += Math.max(0, (rawItems.length || 0) - items.length - dropped); break; }
   }

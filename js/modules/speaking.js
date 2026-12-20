@@ -11,6 +11,8 @@ import { logSession } from '../sessions.js';
 import { renderResult } from '../feedback.js';
 import { SPEAKING_TASKS } from '../data/tasks.js';
 import { RUBRICS } from '../data/rubrics.js';
+import { asrDiffs } from '../drill-engine.js';
+import { addDrills } from '../drill-api.js';
 
 export const title = 'Speaking Studio';
 const BASE = '/speaking';
@@ -151,6 +153,7 @@ async function studio(root, task) {
 
   // ขั้นที่ 2: หลังจบเทิร์น — ตรวจแก้ transcript ก่อน
   function showReview(text) {
+    const asr = text;          // ข้อความดิบจากระบบถอดเสียง (ก่อนคุณครูแก้) — เก็บไว้เทียบว่าคำไหนระบบฟังเป็นอีกคำ
     const ta = h('textarea', { lang: 'en', spellcheck: 'true', value: text });
     fill(stage, card('ตรวจแก้ transcript ก่อนให้คะแนน',
       h('p', {}, 'แก้ให้ตรงกับที่พูดจริง (รวมคำที่พูดผิดด้วย) ระบบถอดเสียงอาจฟังสำเนียงไทยผิด ซึ่งไม่ควรกลายเป็นคะแนนภาษา'),
@@ -161,7 +164,7 @@ async function studio(root, task) {
         btn('ใช้เทิร์นนี้', () => {
           const t = ta.value.trim();
           if (countWords(t) < 5) { toast('transcript สั้นเกินไป'); return; }
-          turns.push({ role: 'user', text: t, durationSec: timer.elapsed() });
+          turns.push({ role: 'user', text: t, durationSec: timer.elapsed(), ...(asr ? { asr } : {}) });
           drawTurns();
           showNext();
         }, 'primary'),
@@ -195,6 +198,34 @@ async function studio(root, task) {
       h('strong', {}, t.role === 'examiner' ? 'กรรมการ' : 'คุณครู'), h('p', { lang: 'en', class: 'en' }, t.text)))));
   }
 
+  // ทางลัดไปแก้ประโยคทีละบรรทัดเป็นสำนวนพูด แล้วฝึกจนผ่าน
+  function nativeCard(subId) {
+    return card('พูดแล้วไม่เป็นธรรมชาติ? ให้ช่วยเขียนประโยคที่ถูกทีละบรรทัด',
+      h('p', {}, 'AI จะหยิบบรรทัดที่พูดผิดหรือฟังเป็นภาษาอังกฤษแบบไทย แล้วเขียนประโยคที่เจ้าของภาษาพูดจริงให้ พร้อมคำที่ควรระวังเรื่องเสียง จากนั้นส่งไปฝึกพูด/พิมพ์ตามจนผ่านได้'),
+      h('div', { class: 'row' },
+        h('a', { class: 'btn primary', href: '#/fixer/' + subId, id: 'sp-fix' }, '🪄 แก้ประโยคจากการพูดครั้งนี้'),
+        h('a', { class: 'btn', href: '#/drill' }, '🗣 ไปหน้าฝึกจนผ่าน')));
+  }
+
+  // คำที่ตั้งใจพูดแต่ระบบถอดเสียงเป็นอีกคำ (เทียบข้อความดิบจากระบบกับที่คุณครูแก้ใน transcript)
+  function asrCard(subId) {
+    const diffs = turns.filter((t) => t.role === 'user' && t.asr).flatMap((t) => asrDiffs(t.asr, t.text));
+    const seen = new Set();
+    const rows = diffs.filter((d) => { const k = d.intended + '>' + d.heard; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+    if (!rows.length) return null;
+    return card('คำที่ระบบฟังเป็นอีกคำ',
+      h('p', {}, 'คุณครูแก้ transcript ในคำเหล่านี้ แปลว่าเสียงที่พูดยังไม่ชัดพอให้เครื่องฟังตรงกับที่ตั้งใจ (บางครั้งเป็นความผิดของเครื่องเอง) ลองฟังตัวอย่างและฝึกประโยคที่มีคำนี้ซ้ำ ๆ'),
+      h('ul', { class: 'asr-list', id: 'sp-asr' }, rows.map((d) => h('li', {},
+        h('span', { class: 'chip bad', lang: 'en' }, d.intended), ' → ระบบเขียนเป็น ', h('strong', { lang: 'en' }, d.heard),
+        d.sentence && h('div', { class: 'muted', lang: 'en' }, d.sentence),
+        d.sentence && countWords(d.sentence) >= 3 && btn('ฝึกประโยคนี้', async (ev) => {
+          const r = await addDrills([{ text: d.sentence, watch: [{ word: d.intended, tip: `ครั้งก่อนระบบฟังเป็น “${d.heard}”` }], source: { kind: 'asr', id: subId } }]);
+          ev.target.disabled = true;
+          toast(r.added ? 'ส่งไปฝึกแล้ว' : r.duplicate ? 'มีประโยคนี้ในชุดฝึกอยู่แล้ว' : 'ประโยคสั้นหรือยาวเกินไปสำหรับการฝึก');
+        }, 'small')))),
+      h('p', { class: 'muted' }, 'ประโยคฝึกมาจากสิ่งที่คุณครูพูดจริง ถ้าไวยากรณ์ในประโยคยังไม่ถูก ให้กด “แก้ประโยคจากการพูดครั้งนี้” ด้านบนก่อน แล้วฝึกฉบับที่ AI แก้'));
+  }
+
   async function rate(button, status) {
     const text = turns.filter((t) => t.role === 'user').map((t) => t.text).join('\n\n');
     button.disabled = true;
@@ -210,7 +241,7 @@ async function studio(root, task) {
     await put('submissions', sub);
     await logSession({ minutes: Math.max(1, durationSec / 60), skill, module: 'speaking', kind: 'loop', note: task.title });
     fill(resultBox, renderResult(result, { locked: version === 1, level: task.level, sourceId: id }));
-    fill(stage, card('Redo', h('p', {}, version === 1 ? 'พูดโจทย์เดิมอีกครั้งโดยแก้จุดที่ถูกยกมา เพื่อปลดล็อกตัวอย่างการพูดใหม่' : 'พูดซ้ำได้อีก หรือกลับไปเลือกโจทย์ใหม่'),
+    fill(stage, nativeCard(id), asrCard(id), card('Redo', h('p', {}, version === 1 ? 'พูดโจทย์เดิมอีกครั้งโดยแก้จุดที่ถูกยกมา เพื่อปลดล็อกตัวอย่างการพูดใหม่' : 'พูดซ้ำได้อีก หรือกลับไปเลือกโจทย์ใหม่'),
       btn(`พูดซ้ำ (ฉบับที่ ${version + 1})`, () => { version += 1; turns = []; drawTurns(); resultBox.replaceChildren(); showNext(); }, 'primary')));
     document.getElementById('result-heading')?.focus();
   }

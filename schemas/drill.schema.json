@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "drill.schema.json",
+  "title": "Drill sentence",
+  "description": "ประโยคที่ต้องพูด/พิมพ์ตามจากความจำจนผ่าน (store: drills) · ผ่านขั้นเรียนรู้ = ถูกติดกัน 3 ครั้ง แล้วทบทวนตามช่วง 1/3/7/14/30 วัน",
+  "type": "object",
+  "required": ["id", "text", "streak", "stage", "passes", "tries", "due", "createdAt"],
+  "properties": {
+    "id": { "type": "string" },
+    "text": { "type": "string", "minLength": 1, "description": "ประโยคเป้าหมายที่ถูกต้อง" },
+    "original": { "type": "string", "description": "ประโยคเดิมของผู้เรียน (ถ้ามี)" },
+    "thai": { "type": "string", "description": "คำอธิบายภาษาไทยว่าทำไมต้องแก้" },
+    "cue": { "type": "string", "description": "สถานการณ์/ความหมายสั้น ๆ ใช้เป็นโจทย์ตอนซ่อนประโยค" },
+    "watch": { "type": "array", "items": { "type": "object", "required": ["word"], "properties": { "word": { "type": "string" }, "tip": { "type": "string" }, "heard": { "type": "string", "description": "คำที่ระบบถอดเสียงฟังเป็น" } } } },
+    "source": { "type": ["object", "null"], "properties": { "kind": { "type": "string", "description": "fixer | speaking | manual | asr" }, "id": { "type": "string" } } },
+    "streak": { "type": "integer", "minimum": 0 },
+    "stage": { "type": "integer", "minimum": 0, "maximum": 5, "description": "0 = กำลังเรียน, 1+ = ผ่านแล้ว" },
+    "passes": { "type": "integer", "minimum": 0 },
+    "tries": { "type": "integer", "minimum": 0 },
+    "due": { "type": "string", "format": "date" },
+    "misses": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "คำเป้าหมาย → จำนวนครั้งที่พลาด" },
+    "lastAt": { "type": ["string", "null"], "format": "date" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "_u": { "type": "string", "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)" }
+  }
+}

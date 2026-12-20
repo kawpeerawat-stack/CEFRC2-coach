@@ -100,7 +100,12 @@ export async function generate({ kind, payload }) {
     const items = [];
     for (const s of sents) {
       const r = RULES.find(([re]) => re.test(s));
-      if (r) { const f = r[1](s); items.push({ original: s, fixed: f, native: f, thai: '[จำลอง] ' + r[3], pattern: r[2], chunk: 'I am writing to ...', cue: 'เปิดอีเมลบอกเหตุผลที่เขียน', example: 'I am writing to ask about the schedule.' }); }
+      if (r) {
+        const f = r[1](s);
+        const spoken = payload.speech ? f.replace(/\bI am\b/g, "I'm") : f;
+        items.push({ original: s, fixed: f, native: spoken, thai: '[จำลอง] ' + r[3], pattern: r[2], chunk: 'I am writing to ...', cue: 'เปิดอีเมลบอกเหตุผลที่เขียน', example: 'I am writing to ask about the schedule.',
+          watch: payload.speech ? [{ word: 'teacher', tip: '[จำลอง] เสียง "ch" ท้ายพยางค์แรก และ "er" ท้ายคำอย่าเปลี่ยนเป็น "เตอ-เชอ"' }] : [] });
+      }
       if (items.length >= 3) break;
     }
     return { summary: '[จำลอง] ตรวจได้เพียงบางรูปแบบจากกฎตัวอย่าง เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อวิเคราะห์จริง', items, isMockResult: true };

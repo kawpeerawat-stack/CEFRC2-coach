@@ -4,6 +4,7 @@ import { topicStats } from './grammar-engine.js';
 import { patternStats } from './fixer-engine.js';
 import { partStats } from './cambridge-engine.js';
 import { addDays } from './dates.js';
+import { drillStats, topConfusions } from './drill-engine.js';
 
 export const APP_VERSION = 'v3';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -13,7 +14,7 @@ const cut = (s, n = 110) => (String(s).length > n ? String(s).slice(0, n - 1) + 
 const day = (iso) => String(iso || '').slice(0, 10);
 
 /**
- * @param d { today, days, sessions, attempts, errors, vault, submissions, grammarProgress, grammarFlags,
+ * @param d { today, days, sessions, attempts, errors, vault, drills?, submissions, grammarProgress, grammarFlags,
  *            readingItems, camTasks, camParts, grammarItems, grammarTopics }
  */
 export function buildReport(d) {
@@ -101,6 +102,16 @@ export function buildReport(d) {
   d.vault.forEach((c) => { const k = String(c.source || 'อื่น ๆ').split(':')[0]; bySrc[k] = (bySrc[k] || 0) + 1; });
   section('6) คลังวลี');
   L.push(`- ทั้งหมด ${d.vault.length} วลี · ถึงกำหนดทบทวน ${due} · แหล่งที่มา: ${Object.entries(bySrc).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}`);
+
+  /* 6.5) ฝึกพูด/พิมพ์ตามจนผ่าน (ไม่ใส่เนื้อประโยค มีแค่จำนวนและคำที่พลาด) */
+  if ((d.drills || []).length) {
+    const ds = drillStats(d.drills, d.today);
+    const conf = topConfusions(d.drills, 5);
+    section('6.5) ฝึกพูด/พิมพ์ตามจนผ่าน');
+    L.push(`- ประโยคทั้งหมด ${ds.total} · ผ่านแล้ว ${ds.passed} · กำลังเรียน ${ds.learning} · ถึงกำหนดวันนี้ ${ds.due}`);
+    if (ds.topMisses.length) L.push(`- คำที่พลาดบ่อย: ${ds.topMisses.slice(0, 6).map((m) => `${m.word} ×${m.count}`).join(' · ')}`);
+    if (conf.length) L.push(`- คำที่ตั้งใจพูด→ระบบฟังเป็น (ตัวชี้จากเครื่องถอดเสียง ไม่ใช่คะแนนออกเสียง): ${conf.map((c) => `${c.target}→${c.heard} ×${c.count}`).join(' · ')}`);
+  }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */
   const subs = d.submissions.filter((s) => inWin(s.createdAt));

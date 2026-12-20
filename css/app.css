@@ -229,3 +229,13 @@ a.badge { text-decoration: none; }
 .topbar .badge.warn { color: #ffd98a; }
 .sync-steps { margin: .4rem 0 .8rem 1.2rem; padding: 0; }
 .sync-steps li { margin: .3rem 0; }
+
+/* ฝึกพูด/พิมพ์ตามจนผ่าน */
+.dots { display: inline-flex; gap: .3rem; align-items: center; }
+.dot { width: .8rem; height: .8rem; border-radius: 50%; border: 2px solid var(--border); background: transparent; display: inline-block; }
+.dot.on { background: var(--good); border-color: var(--good); }
+.chips { list-style: none; padding: 0; margin: .3rem 0 .6rem; display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
+.chip { display: inline-block; padding: .05rem .5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); font-family: Georgia, serif; }
+.chip.bad { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+#dr-live { min-height: 1.4rem; margin: .5rem 0; }
+.asr-list { list-style: none; padding: 0; }

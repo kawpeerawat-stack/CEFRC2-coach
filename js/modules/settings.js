@@ -17,12 +17,12 @@ export const title = 'ตั้งค่า';
 
 /** สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ (ไม่มี API key / ไม่มีเนื้อหางาน) */
 async function makeReport(days) {
-  const [sessions, attempts, errors, vault, submissions, grammarProgress, grammarFlags] = await Promise.all([
-    getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'),
+  const [sessions, attempts, errors, vault, submissions, drills, grammarProgress, grammarFlags] = await Promise.all([
+    getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'), getAll('drills'),
     getSetting('grammarProgress', {}), getSetting('grammarFlags', []),
   ]);
   return buildReport({
-    today: todayISO(), days, sessions, attempts, errors, vault, submissions, grammarProgress, grammarFlags,
+    today: todayISO(), days, sessions, attempts, errors, vault, drills, submissions, grammarProgress, grammarFlags,
     readingItems: READING_ITEMS, camTasks: CAM_TASKS, camParts: CAM_PARTS, grammarItems: GRAMMAR_ITEMS, grammarTopics: GRAMMAR_TOPICS,
   });
 }
