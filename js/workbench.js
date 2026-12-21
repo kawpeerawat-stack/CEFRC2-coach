@@ -4,6 +4,7 @@ import { h, card, btn, link, badge, notice, toast, uid, countWords, field } from
 import { getAll, put, getSetting, setSetting } from './db.js';
 import { LEVELS } from './config.js';
 import { ai } from './ai/index.js';
+import { tierPicker } from './ai/tier.js';
 import { createTimer } from './timer.js';
 import { logSession } from './sessions.js';
 import { pickTargetPhrases } from './vault-api.js';
@@ -61,6 +62,7 @@ export async function renderWorkbench(root, { module, skill, task, rubric, base 
     state.phrases = state.versions.length ? (state.versions[0].targetPhrases || []) : (await pickTargetPhrases(2)).map((c) => c.chunk);
     const draft = await getSetting(draftKey, '');
 
+    const tier = tierPicker(info);   // สร้างใหม่ทุกครั้งที่วาด จึงกลับเป็นรุ่นประจำวันเสมอ ไม่เผลอใช้รุ่นแพงซ้ำ
     const count = h('span', { class: 'muted', 'aria-live': 'off' });
     const status = h('span', { role: 'status', class: 'muted' });
     const ta = h('textarea', { class: 'editor', lang: 'en', spellcheck: 'true', value: draft || last?.text || '' });
@@ -82,7 +84,7 @@ export async function renderWorkbench(root, { module, skill, task, rubric, base 
       status.textContent = 'กำลังประเมิน…';
       let result;
       try {
-        result = await ai.rate(task, { text, targetPhrases: state.phrases, version }, rubric);
+        result = await ai.rate(task, { text, targetPhrases: state.phrases, version }, rubric, { tier: tier.tier() });
       } catch (err) {
         status.textContent = '';
         submit.disabled = false;
@@ -120,6 +122,7 @@ export async function renderWorkbench(root, { module, skill, task, rubric, base 
         progress,
         h('div', { class: 'row' }, timer.el, btn('เริ่ม/หยุดเวลา', () => (timer.running() ? timer.pause() : timer.start()), 'small'), count),
         field('คำตอบของคุณครู (ภาษาอังกฤษ)', ta, 'ระบบบันทึกร่างอัตโนมัติในเครื่องนี้'),
+        tier.el,
         h('div', { class: 'row' }, submit, status,
           state.versions.length > 0 && btn('เริ่มรอบใหม่', async () => {
             state.older.push(...state.versions);

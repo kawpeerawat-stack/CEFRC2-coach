@@ -4,6 +4,7 @@ import { h, card, btn, field, notice, toast, uid, add, fill, badge, select } fro
 import { getAll, put } from '../db.js';
 import { loadConfig } from '../config.js';
 import { ai } from '../ai/index.js';
+import { tierPicker } from '../ai/tier.js';
 import { addCard, addError } from '../vault-api.js';
 import { addDrills } from '../drill-api.js';
 import { findTask } from '../data/tasks.js';
@@ -100,6 +101,7 @@ export async function render(root, params = {}) {
   const sources = all.filter((s) => SOURCE_MODULES.includes(s.module) && s.text).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 40);
   const runs = all.filter((s) => s.module === 'fixer').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const info = await ai.info();
+  const tier = tierPicker(info);
 
   const pick = params.id && sources.find((s) => s.id === params.id);
   const sel = select([['__paste', 'วางข้อความเอง'], ...sources.map((s) => [s.id, subLabel(s)])], pick ? pick.id : (sources[0]?.id || '__paste'));
@@ -154,10 +156,11 @@ export async function render(root, params = {}) {
     go.disabled = true; status.textContent = 'กำลังวิเคราะห์…';
     try {
       const speech = speechBox.checked;
-      const res = await ai.generate('nativize', { text, only, max: MAX_ITEMS, level: cfg.startLevel, context: speech && !context ? 'a transcript of the learner\'s own speech' : context, speech });
+      const res = await ai.generate('nativize', { text, only, max: MAX_ITEMS, level: cfg.startLevel, context: speech && !context ? 'a transcript of the learner\'s own speech' : context, speech }, { tier: tier.tier() });
       const v = verifyItems(res.items, text.slice(0, MAX_CHARS), MAX_ITEMS);
       const output = { summary: String(res.summary || ''), items: v.items, dropped: v.dropped, isMock: !!res.isMock };
       await put('submissions', { id: uid(), rootId: null, version: 1, module: 'fixer', skill: speech ? 'speaking' : 'writing', taskId: sub ? sub.id : null, taskType: 'sentence-fix', level: '', text, output, speech, result: null, createdAt: new Date().toISOString() });
+      const tickBox = tier.el?.querySelector('input'); if (tickBox) tickBox.checked = false;   // ครั้งถัดไปกลับเป็นรุ่นประจำวัน
       fill(out, results(output, { hide: hideBox.checked, sourceId: sub ? sub.id : null, level: cfg.startLevel, drillSource: { kind: 'fixer', id: sub ? sub.id : '' } }));
       out.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     } catch (err) { toast(err.message, 7000); }
@@ -180,6 +183,7 @@ export async function render(root, params = {}) {
       picker,
       h('label', { class: 'opt' }, hideBox, h('span', {}, 'ซ่อนเฉลยจนกว่าจะลองแก้เอง (ช่วยให้จำได้ดีกว่า)')),
       h('label', { class: 'opt' }, speechBox, h('span', {}, 'ข้อความนี้คือสิ่งที่ฉันพูด (แก้เป็นสำนวนภาษาพูดที่สั้นพอจำได้ และแนะนำคำที่ควรระวังเรื่องเสียง)')),
+      tier.el,
       h('div', { class: 'row' }, go, status),
       h('p', { class: 'muted' }, 'เรียก AI 1 ครั้งต่อการวิเคราะห์ ข้อความถูกส่งไปที่ Anthropic ตามที่ตั้งค่า')),
     out,

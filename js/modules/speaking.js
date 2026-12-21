@@ -6,6 +6,7 @@ import { getAll, put } from '../db.js';
 import { loadConfig, LEVELS } from '../config.js';
 import { computePlan } from '../planner.js';
 import { ai } from '../ai/index.js';
+import { tierPicker } from '../ai/tier.js';
 import { createTimer } from '../timer.js';
 import { logSession } from '../sessions.js';
 import { renderResult } from '../feedback.js';
@@ -47,6 +48,7 @@ export async function render(root, params) {
 async function studio(root, task) {
   const cfg = await loadConfig();
   const info = await ai.info();
+  const tier = tierPicker(info);   // อยู่นอก showNext เพื่อให้ค่าที่ติ๊กอยู่ข้ามเทิร์น
   const skill = skillOf(task);
   const prior = (await getAll('submissions')).filter((x) => x.module === 'speaking' && x.taskId === task.id).sort(byCreated);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -190,7 +192,8 @@ async function studio(root, task) {
           } catch (err) { toast(err.message, 6000); ev.target.disabled = false; status.textContent = ''; }
         }),
         userTurns.length > 0 && btn('จบและให้คะแนน', (ev) => rate(ev.target, status), 'primary'),
-        status)));
+        status),
+      userTurns.length > 0 && tier.el));
   }
 
   function drawTurns() {
@@ -231,7 +234,7 @@ async function studio(root, task) {
     button.disabled = true;
     status.textContent = 'กำลังประเมิน…';
     let result;
-    try { result = await ai.rate(task, { text, turns, version }, RUBRICS.speaking); }
+    try { result = await ai.rate(task, { text, turns, version }, RUBRICS.speaking, { tier: tier.tier() }); }
     catch (err) { toast(err.message, 6000); button.disabled = false; status.textContent = ''; return; }
     const id = uid();
     const durationSec = turns.reduce((a, t) => a + (t.durationSec || 0), 0);
@@ -241,6 +244,7 @@ async function studio(root, task) {
     await put('submissions', sub);
     await logSession({ minutes: Math.max(1, durationSec / 60), skill, module: 'speaking', kind: 'loop', note: task.title });
     fill(resultBox, renderResult(result, { locked: version === 1, level: task.level, sourceId: id }));
+    const tickBox = tier.el?.querySelector('input'); if (tickBox) tickBox.checked = false;   // ครั้งถัดไปกลับเป็นรุ่นประจำวัน
     fill(stage, nativeCard(id), asrCard(id), card('Redo', h('p', {}, version === 1 ? 'พูดโจทย์เดิมอีกครั้งโดยแก้จุดที่ถูกยกมา เพื่อปลดล็อกตัวอย่างการพูดใหม่' : 'พูดซ้ำได้อีก หรือกลับไปเลือกโจทย์ใหม่'),
       btn(`พูดซ้ำ (ฉบับที่ ${version + 1})`, () => { version += 1; turns = []; drawTurns(); resultBox.replaceChildren(); showNext(); }, 'primary')));
     document.getElementById('result-heading')?.focus();

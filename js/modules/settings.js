@@ -15,6 +15,8 @@ import { getSyncConfig, getStatus, connect, disconnect, syncNow } from '../sync.
 
 export const title = 'ตั้งค่า';
 
+const EFFORT_OPTIONS = [['high', 'high — ละเอียด (แนะนำ)'], ['medium', 'medium'], ['xhigh', 'xhigh — ละเอียดมาก ช้าและแพงขึ้น'], ['max', 'max — สูงสุด'], ['low', 'low — เร็วและถูกสุด'], ['off', 'ไม่ส่งค่านี้ (ใช้ค่าเริ่มต้นของโมเดล)']];
+
 /** สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ (ไม่มี API key / ไม่มีเนื้อหางาน) */
 async function makeReport(days) {
   const [sessions, attempts, errors, vault, submissions, drills, framelog, grammarProgress, grammarFlags] = await Promise.all([
@@ -92,27 +94,40 @@ export async function render(root) {
   const provider = select([['mock', 'โหมดจำลอง (ไม่ใช้ AI จริง)'], ['claude', 'Claude API']], cfg.provider);
   const apiKey = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', value: cfg.apiKey, placeholder: 'sk-ant-…' });
   const model = h('input', { type: 'text', spellcheck: 'false', value: cfg.model });
-  const effort = select([['high', 'high — ละเอียด (แนะนำ)'], ['medium', 'medium'], ['xhigh', 'xhigh — ละเอียดมาก ช้าและแพงขึ้น'], ['max', 'max — สูงสุด'], ['low', 'low — เร็วและถูกสุด'], ['off', 'ไม่ส่งค่านี้ (ใช้ค่าเริ่มต้นของโมเดล)']], cfg.effort || 'high');
+  const effort = select(EFFORT_OPTIONS, cfg.effort || 'high');
+  const modelMs = h('input', { type: 'text', spellcheck: 'false', value: cfg.modelMilestone });
+  const effortMs = select(EFFORT_OPTIONS, cfg.effortMilestone || 'high');
   // เลือก Claude API ให้อัตโนมัติเมื่อกรอก key (ลดความผิดพลาดที่ลืมสลับจากโหมดจำลอง)
   apiKey.addEventListener('input', () => { if (apiKey.value.trim() && provider.value === 'mock') provider.value = 'claude'; });
   const aiStatus = h('div', { class: 'notice', role: 'status' });
   const paintStatus = () => {
     const on = cfg2().provider === 'claude';
     aiStatus.className = 'notice ' + (on ? 'good' : 'warn');
-    aiStatus.textContent = on ? `สถานะที่บันทึกไว้: ใช้ Claude API · โมเดล ${cfg2().model}` : 'สถานะที่บันทึกไว้: โหมดจำลอง — คะแนนยังไม่ใช่การประเมินจริง เลือก "Claude API" ใส่ key แล้วกดบันทึก';
+    aiStatus.textContent = on ? `สถานะที่บันทึกไว้: ใช้ Claude API · ประจำวัน ${cfg2().model} · หลักไมล์ ${cfg2().modelMilestone}` : 'สถานะที่บันทึกไว้: โหมดจำลอง — คะแนนยังไม่ใช่การประเมินจริง เลือก "Claude API" ใส่ key แล้วกดบันทึก';
   };
-  let saved = { provider: cfg.provider, model: cfg.model };
+  let saved = { provider: cfg.provider, model: cfg.model, modelMilestone: cfg.modelMilestone };
   const cfg2 = () => saved;
   paintStatus();
   const testOut = h('div', { class: 'notice', role: 'status', hidden: true });
-  async function testConnection() {
-    const key = apiKey.value.trim(); const mdl = model.value.trim() || cfg.model;
-    testOut.hidden = false; testOut.className = 'notice'; testOut.textContent = 'กำลังทดสอบ…';
+  /** ทดสอบรุ่นหนึ่งด้วยคำขอสั้นมาก คืนข้อความหนึ่งบรรทัดและสถานะ (ไม่โยนข้อผิดพลาดออกไป เพื่อให้ทดสอบอีกรุ่นต่อได้) */
+  async function testOne(label, key, mdl, eff) {
     try {
-      const r = await ping({ apiKey: key, model: mdl, effort: effort.value });
-      const ef = r.effort === 'dropped' ? ' · ⚠ API ไม่รับค่า effort จึงทดสอบโดยไม่ส่ง (ผลประเมินจริงจะใช้ค่าเริ่มต้นของโมเดล ไม่ใช่ที่ตั้งไว้)' : r.effort && r.effort !== 'off' ? ` · effort: ${r.effort}` : '';
-      testOut.className = 'notice ' + (r.effort === 'dropped' ? 'warn' : 'good'); testOut.textContent = `เชื่อมต่อสำเร็จ · โมเดล ${mdl} ตอบกลับ "${r.reply}"${ef} · ถ้ายังเห็นโหมดจำลอง ให้กด "บันทึกการตั้งค่า AI"`;
-    } catch (e) { testOut.className = 'notice bad'; testOut.textContent = String(e.message || e); }
+      const r = await ping({ apiKey: key, model: mdl, effort: eff });
+      const dropped = r.effort === 'dropped';
+      const ef = dropped ? ' · ⚠ API ไม่รับค่า effort จึงทดสอบโดยไม่ส่ง (ผลประเมินจริงจะใช้ค่าเริ่มต้นของโมเดล ไม่ใช่ที่ตั้งไว้)' : r.effort && r.effort !== 'off' ? ` · effort: ${r.effort}` : '';
+      return { ok: !dropped, line: `${label}: ${mdl} ตอบกลับ "${r.reply}"${ef}` };
+    } catch (e) { return { ok: false, bad: true, line: `${label}: ${mdl} ใช้ไม่ได้ — ${String(e.message || e)}` }; }
+  }
+  async function testConnection() {
+    const key = apiKey.value.trim();
+    const m1 = model.value.trim() || cfg.model; const e1 = effort.value;
+    const m2 = modelMs.value.trim() || cfg.modelMilestone; const e2 = effortMs.value;
+    testOut.hidden = false; testOut.className = 'notice'; testOut.textContent = 'กำลังทดสอบ…';
+    const rs = [await testOne('ประจำวัน', key, m1, e1)];
+    if (m2 !== m1 || e2 !== e1) rs.push(await testOne('หลักไมล์', key, m2, e2));   // ถ้าเหมือนกันทุกอย่าง ทดสอบครั้งเดียวพอ
+    const anyBad = rs.some((r) => r.bad); const anyWarn = rs.some((r) => !r.ok);
+    testOut.className = 'notice ' + (anyBad ? 'bad' : anyWarn ? 'warn' : 'good');
+    testOut.replaceChildren(h('strong', {}, anyBad ? 'ทดสอบไม่ผ่านบางรุ่น' : 'เชื่อมต่อสำเร็จ'), ...rs.map((r) => h('div', {}, r.line)), h('div', {}, 'ถ้ายังเห็นโหมดจำลอง ให้กด "บันทึกการตั้งค่า AI"'));
   }
   // คำตอบดิบล่าสุดจาก AI (ไว้ไล่หาสาเหตุเมื่ออ่านผลไม่ได้) — อยู่ในแท็บนี้เท่านั้น ไม่เข้าไฟล์สำรอง
   function rawCard() {
@@ -156,16 +171,22 @@ export async function render(root) {
     card('ผู้ประเมิน (AI)',
       field('ผู้ให้บริการ', provider),
       field('API key', apiKey, 'เก็บไว้ในเบราว์เซอร์นี้เท่านั้น และไม่ถูกรวมในไฟล์สำรอง'),
-      field('ชื่อโมเดล', model, 'เปลี่ยนได้เมื่อมีโมเดลรุ่นใหม่ เช่น claude-opus-5-5'),
+      h('h3', {}, 'รุ่นประจำวัน (ใช้ตรวจทุกครั้งที่ไม่ได้ติ๊ก "ตรวจแบบหลักไมล์")'),
+      field('ชื่อโมเดล', model, 'แนะนำ claude-sonnet-5-5 เปลี่ยนได้เมื่อมีโมเดลรุ่นใหม่'),
       field('ระดับ effort ของ AI', effort, 'ใช้กับโมเดลรุ่น 5 ขึ้นไป ยิ่งสูงยิ่งละเอียดแต่ช้าและใช้ token มากขึ้น ถ้าไม่ส่ง Opus 5.5 จะทำงานที่ระดับ medium'),
+      h('h3', {}, 'รุ่นหลักไมล์ (ใช้เฉพาะครั้งที่ติ๊กตอนส่งงานเขียน/พูด/แก้ประโยค)'),
+      field('ชื่อโมเดลหลักไมล์', modelMs, 'แนะนำ claude-opus-5-5 สำหรับงานสำคัญ เช่น งานที่จะเทียบความก้าวหน้า ถ้าตั้งเหมือนรุ่นประจำวันทุกอย่าง ตัวเลือกนี้จะไม่แสดงตอนส่งงาน'),
+      field('ระดับ effort ของรุ่นหลักไมล์', effortMs),
+      h('p', { class: 'muted' }, 'ราคาต่อ 1 ล้าน token ตามหน้าราคาของ Anthropic เมื่อ 21 ธ.ค. 2569: Sonnet 5.5 = $2 (เข้า) / $10 (ออก), Opus 5.5 = $4 / $20 ราคาอาจเปลี่ยน ตรวจล่าสุดที่ Console ของ Anthropic'),
       field('สำเนียงสำหรับระบบถอดเสียงและเสียงอ่าน', speechLang),
       aiStatus,
       notice('', 'ผู้ที่เข้าถึงอุปกรณ์นี้ได้จะอ่าน API key ได้ ควรใช้ key ที่ตั้งวงเงินจำกัดไว้ และอย่าใช้แอปนี้บนเครื่องสาธารณะ ค่าใช้จ่ายคิดตามการใช้งานจริงของ key นั้น'),
       h('div', { class: 'row' },
         btn('บันทึกการตั้งค่า AI', async () => {
           if (provider.value === 'claude' && !apiKey.value.trim()) { toast('ใส่ API key ก่อนเลือก Claude API'); return; }
-          await saveConfig({ provider: provider.value, apiKey: apiKey.value.trim(), model: model.value.trim() || cfg.model, effort: effort.value, speechLang: speechLang.value });
-          saved = { provider: provider.value, model: model.value.trim() || cfg.model };
+          const mdl = model.value.trim() || cfg.model; const mdlMs = modelMs.value.trim() || cfg.modelMilestone;
+          await saveConfig({ provider: provider.value, apiKey: apiKey.value.trim(), model: mdl, effort: effort.value, modelMilestone: mdlMs, effortMilestone: effortMs.value, speechLang: speechLang.value });
+          saved = { provider: provider.value, model: mdl, modelMilestone: mdlMs };
           paintStatus();
           toast(provider.value === 'claude' ? 'บันทึกแล้ว — ตอนนี้ใช้ Claude API' : 'บันทึกแล้ว — ยังเป็นโหมดจำลอง');
         }, 'primary'),
