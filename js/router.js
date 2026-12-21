@@ -17,6 +17,7 @@ export const NAV = [
   { href: '#/frames', label: 'Frame Lab', icon: '🧱' },
   { href: '#/pron', label: 'ออกเสียง', icon: '🔊' },
   { href: '#/mediation', label: 'Mediation', icon: '🔁' },
+  { href: '#/ielts', label: 'โหมด IELTS', icon: '🎯' },
   { href: '#/mock', label: 'ข้อสอบจำลอง', icon: '⏱️' },
   { href: '#/settings', label: 'ตั้งค่า', icon: '⚙️' },
 ];

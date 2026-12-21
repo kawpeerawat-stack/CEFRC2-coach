@@ -20,6 +20,7 @@ import * as frames from './modules/frames.js';
 import * as pron from './modules/pron.js';
 import * as mediation from './modules/mediation.js';
 import * as mockexam from './modules/mockexam.js';
+import * as ielts from './modules/ielts.js';
 import * as settings from './modules/settings.js';
 import * as menu from './modules/menu.js';
 
@@ -85,6 +86,9 @@ async function boot() {
   route('/pron', pron);
   route('/mediation', mediation);
   route('/mediation/:id', mediation);
+  route('/ielts', ielts);
+  route('/ielts/:mode', ielts);
+  route('/ielts/:mode/:id', ielts);
   route('/mock', mockexam);
   route('/mock/:format/:section', mockexam);
   route('/settings', settings);

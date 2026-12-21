@@ -25,6 +25,7 @@ export const DEFAULTS = {
   weeklyHours: 9,
   startLevel: 'B1',
   targets: Object.fromEntries(SKILLS.map((x) => [x.id, 'C2'])),
+  ieltsTarget: 7,              // เป้า band IELTS ต่อทักษะ (เป้าซ้อม ไม่ใช่เกณฑ์ราชการ)
   lastBackupAt: null,
 };
 

@@ -23,8 +23,9 @@ async function makeReport(days) {
     getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'), getAll('drills'), getAll('framelog'), getAll('pronwords'),
     getSetting('grammarProgress', {}), getSetting('grammarFlags', []),
   ]);
+  const ieltsTarget = (await loadConfig()).ieltsTarget;
   return buildReport({
-    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, submissions, grammarProgress, grammarFlags,
+    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, ieltsTarget, submissions, grammarProgress, grammarFlags,
     readingItems: READING_ITEMS, camTasks: CAM_TASKS, camParts: CAM_PARTS, grammarItems: GRAMMAR_ITEMS, grammarTopics: GRAMMAR_TOPICS,
   });
 }
@@ -148,6 +149,7 @@ export async function render(root) {
   const planStart = h('input', { type: 'date', value: cfg.planStart || todayISO() });
   const weeklyHours = h('input', { type: 'number', min: '1', max: '40', step: '0.5', inputmode: 'decimal', value: String(cfg.weeklyHours) });
   const startLevel = select(['A2', ...LEVELS], cfg.startLevel);
+  const ieltsTarget = select(['5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'].map((v) => [v, v]), Number(cfg.ieltsTarget || 7).toFixed(1));
   const targets = SKILLS.map((x) => ({ id: x.id, th: x.th, input: select(LEVELS, cfg.targets[x.id] || 'C2') }));
 
   const file = h('input', { type: 'file', accept: 'application/json,.json' });
@@ -202,10 +204,11 @@ export async function render(root) {
       h('p', { class: 'muted' }, `แผนปัจจุบัน: ${cfg.weeklyHours} ชม./สัปดาห์ × 48 สัปดาห์ × 2 ปี = ${planTotalHours(cfg)} ชั่วโมง`),
       h('h3', {}, 'ระดับเป้าหมายรายทักษะ'),
       h('div', { class: 'grid' }, targets.map((t) => field(t.th, t.input))),
+      h('div', { class: 'grid' }, field('เป้า band IELTS ต่อทักษะ (ใช้ในโหมด IELTS และข้อสอบจำลอง)', ieltsTarget)),
       btn('บันทึกแผน', async () => {
         const w = Number(weeklyHours.value);
         if (!(w > 0) || !planStart.value) { toast('ตรวจสอบวันเริ่มแผนและจำนวนชั่วโมง'); return; }
-        await saveConfig({ planStart: planStart.value, weeklyHours: w, startLevel: startLevel.value, targets: Object.fromEntries(targets.map((t) => [t.id, t.input.value])) });
+        await saveConfig({ planStart: planStart.value, weeklyHours: w, startLevel: startLevel.value, ieltsTarget: Number(ieltsTarget.value), targets: Object.fromEntries(targets.map((t) => [t.id, t.input.value])) });
         toast('บันทึกแล้ว');
         refresh();
       }, 'primary')),

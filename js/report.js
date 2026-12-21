@@ -8,6 +8,7 @@ import { drillStats, topConfusions } from './drill-engine.js';
 import { labStats, overuse } from './frames-engine.js';
 import { fnById } from './data/frames.js';
 import { pronStats } from './pron-engine.js';
+import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 
 export const APP_VERSION = 'v3';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -17,7 +18,7 @@ const cut = (s, n = 110) => (String(s).length > n ? String(s).slice(0, n - 1) + 
 const day = (iso) => String(iso || '').slice(0, 10);
 
 /**
- * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, pronwords?, submissions, grammarProgress, grammarFlags,
+ * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, pronwords?, ieltsTarget?, submissions, grammarProgress, grammarFlags,
  *            readingItems, camTasks, camParts, grammarItems, grammarTopics }
  */
 export function buildReport(d) {
@@ -137,6 +138,25 @@ export function buildReport(d) {
     L.push('- หมายเหตุ: ผลทบทวนเป็นการประเมินตัวเองจากการฟังเทียบต้นแบบ ไม่ใช่ผลวิเคราะห์เสียงของจริง');
   }
 
+  /* 6.8) IELTS: ค่าประมาณ band จากโหมด IELTS และผลข้อสอบจำลองแบบตัวเลข (ไม่ใส่งานเขียน/คำพูด) */
+  const ist = ieltsStats(d.submissions);
+  const mockItems = [['listening', 'Listening'], ['reading', 'Reading'], ['writing', 'Writing'], ['speaking', 'Speaking']]
+    .map(([id, name]) => ({ id, name, st: mockStats(d.attempts, `ielts-academic/${id}`) })).filter((x) => x.st.n);
+  if (ist.total || mockItems.length) {
+    const target = Number(d.ieltsTarget) || 7;
+    const b = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+    const critTxt = (c) => Object.entries(c).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(' · ');
+    section(`6.8) IELTS (เป้าซ้อม ${b(target)} ต่อทักษะ)`);
+    L.push('- หมายเหตุ: band จากโหมด IELTS เป็นค่าประมาณของ AI เทียบเกณฑ์สาธารณะ ไม่ใช่คะแนนจริง และไม่นับผลโหมดจำลอง · Speaking ยังไม่รวมการออกเสียง');
+    if (ist.writing.n) L.push(`- Writing ค่าประมาณ ${ist.writing.n} ครั้ง · 3 ครั้งล่าสุด: ${ist.writing.last.map(b).join(', ')}${steadyAt(ist.writing.last, target).met ? ' (ถึงเป้าครบ 3 ครั้ง)' : ''} · เฉลี่ยรายเกณฑ์: ${critTxt(ist.writing.crit)}`);
+    if (ist.speaking.n) L.push(`- Speaking ค่าประมาณ ${ist.speaking.n} ครั้ง · 3 ครั้งล่าสุด: ${ist.speaking.last.map(b).join(', ')} · เฉลี่ยรายเกณฑ์: ${critTxt(ist.speaking.crit)}`);
+    mockItems.forEach(({ id, name, st }) => {
+      const last = st.last.map((x) => [x.score != null ? `${x.score}/${x.total ?? 40}` : '', x.band != null ? `band ${b(x.band)}` : ''].filter(Boolean).join(' ')).join(' | ');
+      const causes = st.causes.map((c) => `${causesFor(id).find((x) => x.id === c.id)?.th || c.id} ${c.count}`).join(' · ');
+      L.push(`- ข้อสอบจำลอง ${name}: บันทึก ${st.n} ครั้ง · 3 ครั้งล่าสุด ${last || '—'}${st.minScore != null ? ` · ต่ำสุด ${st.minScore}/40` : ''}${causes ? ` · สาเหตุข้อผิด (5 ครั้งล่าสุด): ${causes}` : ''}`);
+    });
+  }
+
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */
   const subs = d.submissions.filter((s) => inWin(s.createdAt));
   section(`7) งานเขียน/พูด/Mediation ที่ส่งใน ${days} วัน`);
@@ -151,7 +171,7 @@ export function buildReport(d) {
     });
   }
   const mocks = d.attempts.filter((a) => a.module === 'mock').slice(-5);
-  if (mocks.length) L.push(`- ข้อสอบจำลอง/ข้อสอบตัวอย่างที่บันทึกไว้: ${mocks.map((m) => `${day(m.createdAt)} ${m.formatName || ''} ${m.sectionName || ''} ${m.scoreText || '—'}`).join(' | ')}`);
+  if (mocks.length) L.push(`- ข้อสอบจำลอง/ข้อสอบตัวอย่างที่บันทึกไว้: ${mocks.map((m) => `${day(m.createdAt)} ${m.formatName || ''} ${m.sectionName || ''} ${m.scoreText || (Number.isFinite(m.band) ? `band ${m.band}` : '—')}`).join(' | ')}`);
 
   L.push('', '— จบสรุป —');
   return L.join('\n');

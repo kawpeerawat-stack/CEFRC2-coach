@@ -128,6 +128,21 @@ export async function generate({ kind, payload }) {
     // โหมดจำลองไม่แต่ง IPA ขึ้นมาเอง (IPA ปลอมจะสอนเสียงผิด) — คืนผลว่าง แล้วหน้าจอจะบอกให้เชื่อมต่อ Claude
     return { chunks: [], words: [], sentenceStress: [], linking: [], traps: [], intonation: '', isMockResult: true };
   }
+  if (kind === 'ieltsband') {
+    // ค่าจำลองจากความยาวเท่านั้น (ไม่ใช่การประเมินภาษา) — ใช้ทดสอบขั้นตอน
+    const speaking = payload.kind === 'speaking';
+    const all = (payload.tasks || []);
+    const firstWords = (t) => String(t || '').trim().split(/\s+/).slice(0, 5).join(' ');
+    const mk = (key, ids, text, words) => {
+      const b = Math.max(4, Math.min(7, 4 + Math.floor(words / (speaking ? 120 : 90))));
+      return { key, summary: '[จำลอง] band คำนวณจากความยาวเท่านั้น ไม่ใช่การประเมินภาษา',
+        criteria: ids.map((id) => ({ id, band: b, why: '[จำลอง] ไม่ได้อ่านเนื้อหาจริง', evidence: text.trim() ? [{ quote: firstWords(text), note: '[จำลอง]' }] : [], toNext: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับคำแนะนำจริง' })) };
+    };
+    const tasks = speaking
+      ? [mk('sp', ['fc', 'lr', 'gra'], all.map((t) => t.text).join(' '), all.reduce((a, t) => a + (t.words || 0), 0))]
+      : all.map((t) => mk(t.key, t.key === 't1' ? ['ta', 'cc', 'lr', 'gra'] : ['tr', 'cc', 'lr', 'gra'], t.text, t.words || 0));
+    return { tasks, priorities: ['[จำลอง] ผลนี้ไม่ใช่การประเมินจริง'] };
+  }
   if (kind === 'challenge') {
     const n = (payload.turns || []).filter((t) => t.role === 'examiner').length;
     return { question: CHALLENGES[n % CHALLENGES.length] };

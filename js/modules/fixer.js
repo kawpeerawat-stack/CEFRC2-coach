@@ -13,12 +13,12 @@ import { splitSentences, verifyItems, patternStats, patternLabel, patternCategor
 
 export const title = 'ประโยคของฉัน';
 
-const SOURCE_MODULES = ['writing', 'speaking', 'mediation'];
-const MODULE_TH = { writing: 'เขียน', speaking: 'พูด', mediation: 'Mediation' };
+const SOURCE_MODULES = ['writing', 'speaking', 'mediation', 'ielts'];
+const MODULE_TH = { writing: 'เขียน', speaking: 'พูด', mediation: 'Mediation', ielts: 'IELTS' };
 
 const subLabel = (s) => {
   const t = findTask(s.taskId);
-  return `${fmtDate(s.createdAt)} · ${MODULE_TH[s.module] || s.module} · ${t?.title || s.taskId || ''} · ฉบับ ${s.version || 1}`;
+  return `${fmtDate(s.createdAt)} · ${MODULE_TH[s.module] || s.module} · ${t?.title || s.title || s.taskId || ''} · ฉบับ ${s.version || 1}`;
 };
 
 const drillOf = (it, source) => ({ text: it.native || it.fixed, original: it.original, thai: it.thai, cue: it.cue, watch: it.watch || [], source });
@@ -109,7 +109,7 @@ export async function render(root, params = {}) {
   const preview = h('div');
   const picker = h('div');
   const hideBox = h('input', { type: 'checkbox', checked: true });
-  const speechBox = h('input', { type: 'checkbox', checked: !!pick && pick.module === 'speaking' });
+  const speechBox = h('input', { type: 'checkbox', checked: !!pick && (pick.module === 'speaking' || pick.skill === 'spoken-production') });
   const modeAuto = h('input', { type: 'radio', name: 'fx-mode', checked: true });
   const modeSel = h('input', { type: 'radio', name: 'fx-mode' });
   const out = h('div');
