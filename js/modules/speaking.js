@@ -245,7 +245,7 @@ async function studio(root, task) {
     await logSession({ minutes: Math.max(1, durationSec / 60), skill, module: 'speaking', kind: 'loop', note: task.title });
     fill(resultBox, renderResult(result, { locked: version === 1, level: task.level, sourceId: id }));
     const tickBox = tier.el?.querySelector('input'); if (tickBox) tickBox.checked = false;   // ครั้งถัดไปกลับเป็นรุ่นประจำวัน
-    fill(stage, nativeCard(id), asrCard(id), card('Redo', h('p', {}, version === 1 ? 'พูดโจทย์เดิมอีกครั้งโดยแก้จุดที่ถูกยกมา เพื่อปลดล็อกตัวอย่างการพูดใหม่' : 'พูดซ้ำได้อีก หรือกลับไปเลือกโจทย์ใหม่'),
+    fill(stage, nativeCard(id), asrCard(id), card('ยกระดับเป็น C1', h('p', {}, 'ดูว่าคำตอบนี้พูดให้ถึง C1 ได้อย่างไร แล้วฝึกพูดตามโดยไม่ดูสคริปต์'), h('a', { class: 'btn', href: '#/c1s/upgrade' }, 'ยกระดับคำพูดนี้')), card('Redo', h('p', {}, version === 1 ? 'พูดโจทย์เดิมอีกครั้งโดยแก้จุดที่ถูกยกมา เพื่อปลดล็อกตัวอย่างการพูดใหม่' : 'พูดซ้ำได้อีก หรือกลับไปเลือกโจทย์ใหม่'),
       btn(`พูดซ้ำ (ฉบับที่ ${version + 1})`, () => { version += 1; turns = []; drawTurns(); resultBox.replaceChildren(); showNext(); }, 'primary')));
     document.getElementById('result-heading')?.focus();
   }

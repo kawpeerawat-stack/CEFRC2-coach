@@ -19,6 +19,7 @@ export const NAV = [
   { href: '#/pron', label: 'ออกเสียง', icon: '🔊' },
   { href: '#/mediation', label: 'Mediation', icon: '🔁' },
   { href: '#/c1', label: 'ยกระดับเป็น C1', icon: '🪜' },
+  { href: '#/c1s', label: 'ยกระดับคำพูด C1', icon: '🎤' },
   { href: '#/ielts', label: 'โหมด IELTS', icon: '🎯' },
   { href: '#/mock', label: 'ข้อสอบจำลอง', icon: '⏱️' },
   { href: '#/settings', label: 'ตั้งค่า', icon: '⚙️' },

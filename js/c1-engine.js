@@ -1,7 +1,12 @@
 // ตรรกะของ "ยกระดับเป็น C1" (ไม่แตะ DOM / DB) — ทดสอบด้วย Node ได้
 // หลักสำคัญ: ทุกอย่างที่ AI อ้างว่าอยู่ในงานของคุณครูต้องอยู่ในงานจริง ไม่อย่างนั้นตัดทิ้ง
 // ความคืบหน้านับเฉพาะผลจาก Claude (ไม่นับโหมดจำลอง)
-import { MOVES, MOVE_IDS } from './data/c1moves.js';
+import { MOVES } from './data/c1moves.js';
+
+// ทุกฟังก์ชันรับคลังกลวิธี (moves) ได้: ค่าเริ่มต้น = ฝั่งเขียน (js/data/c1moves.js), ฝั่งพูด = js/data/c1speak.js
+// บันทึกฝั่งพูดมี track: 'speak' · แถวที่ไม่มี track เป็นฝั่งเขียน (ข้อมูลจาก v12)
+const idsOf = (moves) => moves.map((m) => m.id);
+export const trackOf = (r) => r?.track || 'write';
 
 export const MAX_ITEMS = 4;          // ย่อหน้าหนึ่งเปลี่ยนไม่เกิน 4 จุด
 export const MIN_WORDS = 15;
@@ -43,7 +48,8 @@ export function paragraphProblem(p) {
  * raw: { items:[{ original, rewrite, moves:[id], changes:[{from,to,move,why}], tip }] }
  * @returns { items, dropped } — dropped = จำนวนรายการที่ถูกตัด
  */
-export function sanitizeUpgrade(raw, source) {
+export function sanitizeUpgrade(raw, source, moves = MOVES) {
+  const MOVE_IDS = idsOf(moves);
   const src = Array.isArray(raw?.items) ? raw.items : [];
   const out = []; let dropped = 0;
   for (const it of src) {
@@ -51,16 +57,18 @@ export function sanitizeUpgrade(raw, source) {
     const rewrite = String(it?.rewrite || '').trim();
     const ok = original && rewrite && contains(source, original) && norm(original) !== norm(rewrite)
       && words(rewrite) <= Math.ceil(words(original) * 1.6) + 8;
-    const moves = [...new Set((Array.isArray(it?.moves) ? it.moves : []).filter((m) => MOVE_IDS.includes(m)))].slice(0, 3);
+    const mv = [...new Set((Array.isArray(it?.moves) ? it.moves : []).filter((m) => MOVE_IDS.includes(m)))].slice(0, 3);
     const overlaps = out.some((o) => norm(o.original).includes(norm(original)) || norm(original).includes(norm(o.original)));
-    if (!ok || !moves.length || overlaps || out.length >= MAX_ITEMS) { dropped++; continue; }
+    if (!ok || !mv.length || overlaps || out.length >= MAX_ITEMS) { dropped++; continue; }
     const changes = (Array.isArray(it.changes) ? it.changes : [])
-      .filter((c) => c && (c.move === 'fix' || moves.includes(c.move))
+      .filter((c) => c && (c.move === 'fix' || mv.includes(c.move))
         && (!String(c.from || '').trim() || contains(original, c.from))
         && String(c.to || '').trim() && contains(rewrite, c.to))
       .slice(0, 5)
       .map((c) => ({ from: cut(c.from, 160), to: cut(c.to, 160), move: c.move, why: cut(c.why, 280) }));
-    out.push({ original: cut(original, 600), rewrite: cut(rewrite, 700), moves, changes, tip: cut(it.tip, 300), attempt: '', selfRate: null });
+    // คำช่วยจำสำหรับพูดโดยไม่ดูสคริปต์ (ฝั่งพูด): ต้องเป็นคำในฉบับใหม่เท่านั้น
+    const cue = [...new Set((Array.isArray(it.cue) ? it.cue : []).map((w) => String(w || '').trim()).filter((w) => w && contains(rewrite, w)))].slice(0, 5);
+    out.push({ original: cut(original, 600), rewrite: cut(rewrite, 700), moves: mv, changes, tip: cut(it.tip, 300), cue, attempt: '', selfRate: null });
   }
   return { items: out, dropped };
 }
@@ -117,7 +125,8 @@ export function sanitizeCheck(raw, answer) {
  * ตรวจผลค้นหากลวิธีที่ใช้เองในงานเขียน
  * raw: { uses:[{ move, quote, natural, note }] } → เฉพาะที่ quote อยู่ในงานจริงและ move อยู่ในคลัง
  */
-export function sanitizeScan(raw, text) {
+export function sanitizeScan(raw, text, moves = MOVES) {
+  const MOVE_IDS = idsOf(moves);
   const seen = new Set(); const uses = [];
   for (const u of (Array.isArray(raw?.uses) ? raw.uses : [])) {
     if (!u || !MOVE_IDS.includes(u.move) || !contains(text, u.quote)) continue;
@@ -134,9 +143,9 @@ export function sanitizeScan(raw, text) {
  * ความคืบหน้าแต่ละกลวิธีจากบันทึก (ไม่นับแถวที่มาจากโหมดจำลอง)
  * seen = ปรากฏในผลยกระดับ · practised = ฝึกกับเรื่องใหม่ผ่านอย่างน้อย 1 ครั้ง · used = AI พบในงานเขียนของคุณครูเองอย่างเป็นธรรมชาติ
  */
-export function progress(log) {
-  const real = log.filter((r) => !r.isMock);
-  const by = Object.fromEntries(MOVES.map((m) => [m.id, { id: m.id, seen: 0, tried: 0, transfers: 0, transferOk: 0, used: 0, usedIn: new Set(), firstSeen: null }]));
+export function progress(log, moves = MOVES, track = 'write') {
+  const real = log.filter((r) => !r.isMock && trackOf(r) === track);
+  const by = Object.fromEntries(moves.map((m) => [m.id, { id: m.id, seen: 0, tried: 0, transfers: 0, transferOk: 0, used: 0, usedIn: new Set(), firstSeen: null }]));
   for (const r of real) {
     if (r.kind === 'upgrade') for (const it of r.items || []) for (const id of it.moves || []) {
       const p = by[id]; if (!p) continue;
@@ -149,7 +158,7 @@ export function progress(log) {
     }
     if (r.kind === 'scan') for (const u of r.uses || []) if (u.natural && by[u.move]) { by[u.move].used++; by[u.move].usedIn.add(r.subId); }
   }
-  return MOVES.map((m) => {
+  return moves.map((m) => {
     const p = by[m.id];
     const status = p.usedIn.size > 0 ? 'used' : p.transferOk > 0 ? 'practised' : (p.seen > 0 || p.transfers > 0) ? 'seen' : 'unseen';
     return { ...p, usedIn: p.usedIn.size, status };
@@ -175,8 +184,8 @@ export function newThisWeek(prog, now = new Date()) {
 }
 
 /** เลือกประโยคฝึกที่ใช้น้อยที่สุดของกลวิธีนี้ */
-export function nextPractice(moveId, log) {
-  const m = MOVES.find((x) => x.id === moveId);
+export function nextPractice(moveId, log, moves = MOVES) {
+  const m = moves.find((x) => x.id === moveId);
   if (!m) return null;
   const count = m.practice.map((p) => log.filter((r) => r.kind === 'transfer' && r.move === moveId && r.prompt === p).length);
   const min = Math.min(...count);
@@ -187,10 +196,21 @@ export function nextPractice(moveId, log) {
 export const isWritingSource = (s) => !!s && typeof s.text === 'string' && s.text.trim().length > 0
   && (s.module === 'writing' || s.module === 'mediation' || s.module === 'short' || (s.module === 'ielts' && s.skill === 'writing'));
 
+/** transcript การพูดของคุณครูที่ใช้เป็นต้นทางได้ (หน้าพูด / IELTS Speaking) */
+export const isSpeakingSource = (s) => !!s && typeof s.text === 'string' && s.text.trim().length > 0
+  && (s.module === 'speaking' || (s.module === 'ielts' && s.skill === 'spoken-production'));
+
+/** ตรวจคำตอบพูดก่อนส่ง AI */
+export function localCheckSpeak(answer) {
+  const n = words(answer);
+  if (n < 6) return `สั้นเกินไป (${n} คำ) ลองตอบให้มีเหตุผลหรือตัวอย่างด้วย`;
+  return '';
+}
+
 /** สรุปสำหรับรายงาน (ไม่มีข้อความของคุณครู) */
-export function c1Stats(log) {
-  const prog = progress(log);
-  const real = log.filter((r) => !r.isMock);
+export function c1Stats(log, moves = MOVES, track = 'write') {
+  const prog = progress(log, moves, track);
+  const real = log.filter((r) => !r.isMock && trackOf(r) === track);
   const transfers = real.filter((r) => r.kind === 'transfer');
   return {
     summary: summary(prog),

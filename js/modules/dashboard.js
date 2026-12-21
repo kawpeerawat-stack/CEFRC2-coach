@@ -11,6 +11,7 @@ import { logSession } from '../sessions.js';
 import { todayISO, fmtDate, diffDays, addDays } from '../dates.js';
 import { refresh } from '../router.js';
 import { progress, summary } from '../c1-engine.js';
+import { SPOKEN_MOVES } from '../data/c1speak.js';
 import { streak } from '../short-engine.js';
 
 export const title = 'แดชบอร์ด';
@@ -72,6 +73,7 @@ export async function render(root) {
   const drillDue = drills.filter((d) => d.due <= todayISO()).length;
   const pronDue = pronwords.filter((c) => c.due <= todayISO()).length;
   const c1sum = summary(progress(c1log));
+  const c1ssum = summary(progress(c1log, SPOKEN_MOVES, 'speak'));
   const sst = streak(subs, todayISO(), addDays);
   const behind = plan.gap < -3;
 
@@ -105,6 +107,7 @@ export async function render(root) {
       pronDue > 0 && h('p', {}, h('a', { href: '#/pron' }, `มีคำที่ออกเสียงยากถึงกำหนดทบทวน ${pronDue} คำ`)),
       h('p', {}, h('a', { href: '#/short', 'data-short': '' }, sst.today ? `เขียนสั้นรายวัน: วันนี้เขียนแล้ว · ติดกัน ${sst.days} วัน` : `เขียนสั้นรายวัน: วันนี้ยังไม่ได้เขียน${sst.days ? ` (ติดกัน ${sst.days} วัน)` : ''}`)),
       h('p', {}, h('a', { href: '#/c1', 'data-c1': '' }, `กลวิธีเขียน C1: ใช้เองแล้ว ${c1sum.used}/${c1sum.total} · ฝึกแล้ว ${c1sum.practised}`)),
+      h('p', {}, h('a', { href: '#/c1s', 'data-c1s': '' }, `กลวิธีพูด C1: ใช้เองแล้ว ${c1ssum.used}/${c1ssum.total} · ฝึกแล้ว ${c1ssum.practised}`)),
       h('p', { class: 'muted' }, 'จุดเน้นของเฟสนี้: ' + plan.phase.focus.join(' · '))),
 
     card('ชั่วโมงฝึกสะสมเทียบแผน 24 เดือน', hoursChart(plan.series)),

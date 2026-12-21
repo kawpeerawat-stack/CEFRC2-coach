@@ -10,7 +10,7 @@ import { findTask } from '../data/tasks.js';
 import { MOVES, findMove } from '../data/c1moves.js';
 import {
   STATUS, MAX_ITEMS, paragraphs, paragraphProblem, sanitizeUpgrade, buildUpgraded, diffWords, localCheck,
-  sanitizeCheck, sanitizeScan, progress, summary, focus, newThisWeek, nextPractice, isWritingSource, words, NEW_PER_WEEK,
+  sanitizeCheck, sanitizeScan, progress, summary, focus, newThisWeek, nextPractice, isWritingSource, words, NEW_PER_WEEK, trackOf,
 } from '../c1-engine.js';
 
 export const title = 'ยกระดับเป็น C1';
@@ -38,7 +38,7 @@ async function draw(root, params) {
   return home(root, info);
 }
 
-const loadLog = async () => (await getAll('c1log')).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+const loadLog = async () => (await getAll('c1log')).filter((r) => trackOf(r) === 'write').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 
 /* ================= หน้าแรก: แผนที่ไปสู่ C1 ================= */
 async function home(root, info) {
@@ -53,6 +53,7 @@ async function home(root, info) {
 
   add(root,
     h('h1', {}, 'ยกระดับเป็น C1'),
+    h('p', {}, link('ฝั่งพูด →', '#/c1s')),
     notice('', 'เรียนรู้ "กลวิธี" ที่ทำให้งานเขียนขึ้นจาก B2 เป็น C1 จากประโยคของคุณครูเอง จำกลวิธี ไม่ต้องท่องประโยคของ AI · คลังกลวิธีนี้ผู้พัฒนาเรียบเรียงเอง ไม่ใช่รายการทางการของ CEFR'),
     info.isMock && notice('warn', 'กำลังใช้โหมดจำลอง — ลองขั้นตอนได้ แต่ผลไม่ใช่การยกระดับจริงและไม่นับในแผนที่ ', link('ไปตั้งค่า AI จริง', '#/settings')),
     card('แผนที่ไปสู่ C1',
@@ -136,7 +137,7 @@ async function upgrade(root, info, top) {
 
 async function viewUpgrade(root, id, info, top) {
   const row = await get('c1log', id);
-  if (!row || row.kind !== 'upgrade') { root.append(top, h('h1', {}, 'ไม่พบรายการนี้')); return; }
+  if (!row || row.kind !== 'upgrade' || trackOf(row) !== 'write') { root.append(top, h('h1', {}, 'ไม่พบรายการนี้')); return; }
   add(root, top, h('h1', {}, 'ยกระดับย่อหน้าของฉัน'), await upgradeView(row));
 }
 

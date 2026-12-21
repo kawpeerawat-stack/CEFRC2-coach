@@ -136,6 +136,19 @@ export async function generate({ kind, payload }) {
       register: { ok: true, note: '[จำลอง] ไม่ได้ตรวจน้ำเสียงจริง' }, errors: [], precise: [], move: null,
       overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับคำแนะนำจริง' };
   }
+  if (kind === 'c1upgrade' && payload.spoken) {
+    // จำลองฝั่งพูด: transcript มักไม่มีจุด จึงยก 12 คำแรก แล้วเติมคำเปิดแบบกลไก
+    const ws = String(payload.paragraph || '').trim().split(/\s+/).filter(Boolean);
+    if (ws.length < 5) return { items: [] };
+    const original = ws.slice(0, 12).join(' ');
+    return { items: [{ original, rewrite: `Well, I'd say ${original.replace(/[.!?]$/, '')}.`, moves: ['s-frame'], cue: ['Well', "I'd say"],
+      changes: [{ from: '', to: "Well, I'd say", move: 's-frame', why: '[จำลอง] ตัวอย่างคำเกริ่นนำ' }], tip: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับการยกระดับจริง' }] };
+  }
+  if (kind === 'c1scan' && payload.spoken) {
+    const t = String(payload.text || '');
+    const m = t.match(/\b(Well|I'd say|It depends)\b[^,.]{0,60}/i);
+    return { uses: m ? [{ move: /depends/i.test(m[0]) ? 's-depends' : 's-frame', quote: m[0], natural: true, note: '[จำลอง] พบด้วยการค้นคำ ไม่ใช่การอ่านจริง' }] : [] };
+  }
   if (kind === 'c1upgrade') {
     // จำลอง: ยกประโยคแรกที่ยาวพอ แล้ว "เปลี่ยน" แบบกลไก (ไม่ใช่การยกระดับจริง)
     const sents = String(payload.paragraph || '').match(/[^.!?]+[.!?]/g) || [];

@@ -23,6 +23,7 @@ import * as mockexam from './modules/mockexam.js';
 import * as ielts from './modules/ielts.js';
 import * as c1 from './modules/c1.js';
 import * as short from './modules/short.js';
+import * as c1s from './modules/c1s.js';
 import * as settings from './modules/settings.js';
 import * as menu from './modules/menu.js';
 
@@ -90,6 +91,9 @@ async function boot() {
   route('/mediation/:id', mediation);
   route('/short', short);
   route('/short/:mode/:id', short);
+  route('/c1s', c1s);
+  route('/c1s/:mode', c1s);
+  route('/c1s/:mode/:id', c1s);
   route('/c1', c1);
   route('/c1/:mode', c1);
   route('/c1/:mode/:id', c1);

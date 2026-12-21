@@ -12,6 +12,7 @@ import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 import { c1Stats } from './c1-engine.js';
 import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
+import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
 export const APP_VERSION = 'v3';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -169,6 +170,15 @@ export function buildReport(d) {
     L.push(`- ยกระดับย่อหน้า ${c1.upgrades} ครั้ง · ฝึกกับเรื่องใหม่ ${c1.transfers} ครั้ง ผ่าน ${c1.transferOk} · ตรวจงานเขียน ${c1.scans} ชิ้น (ไม่นับโหมดจำลอง)`);
     L.push(`- ใช้เองในงานเขียนแล้ว: ${names(c1.used)}`);
     L.push(`- ฝึกผ่านแต่ยังไม่พบในงานเขียน: ${names(c1.practised)}`);
+  }
+  const c1s = c1Stats(d.c1log || [], SPOKEN_MOVES, 'speak');
+  if (c1s.upgrades || c1s.transfers || c1s.scans) {
+    const sn = (ids) => ids.map((id) => findSpoken(id)?.en || id).join(', ') || '—';
+    const recall = (d.c1log || []).filter((r) => r.track === 'speak' && r.kind === 'upgrade' && !r.isMock).flatMap((r) => r.items);
+    section('6.9b) กลวิธีพูดระดับ C1 (จาก transcript)');
+    L.push(`- ใช้เองแล้ว ${c1s.summary.used}/${c1s.summary.total} · ฝึกแล้ว ${c1s.summary.practised} · เห็นแล้ว ${c1s.summary.seen} · ยังไม่เคยเห็น ${c1s.summary.unseen}`);
+    L.push(`- ยกระดับคำพูด ${c1s.upgrades} ครั้ง (${recall.length} จุด, พูดได้โดยไม่ดูสคริปต์ ${recall.filter((i) => i.recallPass).length} จุด) · ฝึกกับคำถามใหม่ ${c1s.transfers} ครั้ง ผ่าน ${c1s.transferOk} · ตรวจ transcript ${c1s.scans} ชิ้น`);
+    L.push(`- ใช้เองตอนพูดแล้ว: ${sn(c1s.used)} · ฝึกผ่านแต่ยังไม่พบตอนพูดจริง: ${sn(c1s.practised)}`);
   }
 
   /* 6.10) เขียนสั้นรายวัน (ตัวเลขเท่านั้น) */
