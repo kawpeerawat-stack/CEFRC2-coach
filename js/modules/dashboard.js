@@ -60,14 +60,15 @@ function checkpointForm(plan) {
 }
 
 export async function render(root) {
-  const [cfg, sessions, checkpoints, cando, subs, vault, attempts, drills] = await Promise.all(
-    [loadConfig(), getAll('sessions'), getAll('checkpoints'), getAll('cando'), getAll('submissions'), getAll('vault'), getAll('attempts'), getAll('drills')]);
+  const [cfg, sessions, checkpoints, cando, subs, vault, attempts, drills, pronwords] = await Promise.all(
+    [loadConfig(), getAll('sessions'), getAll('checkpoints'), getAll('cando'), getAll('submissions'), getAll('vault'), getAll('attempts'), getAll('drills'), getAll('pronwords')]);
   const plan = computePlan(cfg, sessions, checkpoints);
   const states = new Map(cando.map((r) => [r.id, r.state]));
   const hasData = sessions.length + subs.length + vault.length + cando.length > 0;
   const backupAge = cfg.lastBackupAt ? diffDays(cfg.lastBackupAt.slice(0, 10), todayISO()) : null;
   const dueCount = vault.filter((c) => isDue(c)).length;
   const drillDue = drills.filter((d) => d.due <= todayISO()).length;
+  const pronDue = pronwords.filter((c) => c.due <= todayISO()).length;
   const behind = plan.gap < -3;
 
   const self = SKILLS.map((x) => selfLevel(x.id, CANDO, states));
@@ -97,6 +98,7 @@ export async function render(root) {
       h('ol', {}, tpl.steps.map((st) => h('li', {}, h('a', { href: st.href }, st.label), ` (${st.min} นาที)`))),
       dueCount > 0 && h('p', {}, h('a', { href: '#/vault' }, `มีวลีถึงกำหนดทบทวน ${dueCount} รายการ`)),
       drillDue > 0 && h('p', {}, h('a', { href: '#/drill' }, `มีประโยคฝึกพูด/พิมพ์ตามถึงกำหนด ${drillDue} ประโยค`)),
+      pronDue > 0 && h('p', {}, h('a', { href: '#/pron' }, `มีคำที่ออกเสียงยากถึงกำหนดทบทวน ${pronDue} คำ`)),
       h('p', { class: 'muted' }, 'จุดเน้นของเฟสนี้: ' + plan.phase.focus.join(' · '))),
 
     card('ชั่วโมงฝึกสะสมเทียบแผน 24 เดือน', hoursChart(plan.series)),

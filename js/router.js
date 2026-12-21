@@ -15,6 +15,7 @@ export const NAV = [
   { href: '#/fixer', label: 'ประโยคของฉัน', icon: '🪄' },
   { href: '#/drill', label: 'ฝึกพูดจนผ่าน', icon: '🗣️' },
   { href: '#/frames', label: 'Frame Lab', icon: '🧱' },
+  { href: '#/pron', label: 'ออกเสียง', icon: '🔊' },
   { href: '#/mediation', label: 'Mediation', icon: '🔁' },
   { href: '#/mock', label: 'ข้อสอบจำลอง', icon: '⏱️' },
   { href: '#/settings', label: 'ตั้งค่า', icon: '⚙️' },

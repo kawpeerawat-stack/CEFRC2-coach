@@ -3,7 +3,7 @@
 // ถ้าแก้รายการเดียวกันสองเครื่อง ฉบับที่แก้ทีหลังชนะ (เทียบเวลา _u) และผลลัพธ์ต้องเหมือนกันทั้งสองเครื่อง
 
 /** store ที่ซิงก์ทั้งก้อน (แถวมี id) */
-export const SYNC_STORES = ['sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog'];
+export const SYNC_STORES = ['sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog', 'pronwords'];
 /** ค่าใน store settings ที่ซิงก์ (ที่เหลือเป็นของเครื่องนั้น เช่น AI/โมเดล/ร่างงานเขียน) */
 export const SYNC_SETTINGS = ['planStart', 'weeklyHours', 'startLevel', 'targets', 'grammarProgress', 'grammarFlags'];
 /** ค่าที่ผูกกับเครื่อง: ไม่ส่งออกไปกับไฟล์สำรอง ไม่ซิงก์ และไม่ถูกทับตอนกู้คืน */

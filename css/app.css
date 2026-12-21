@@ -248,3 +248,21 @@ a.badge { text-decoration: none; }
 #fr-issues li.fail { color: var(--bad); }
 #fr-issues li.warn { color: var(--warn); }
 #fr-live { min-height: 1.4rem; margin: .5rem 0; }
+
+/* ห้องฝึกออกเสียง */
+.pron-sentence { font-size: 1.25rem; line-height: 1.5; margin: .2rem 0 .8rem; }
+.pron-word { font-size: 2rem; margin: .4rem 0; }
+.pron-chunks { list-style: none; padding: 0; margin: .3rem 0 .8rem; display: grid; gap: .5rem; }
+.pron-chunk { text-align: left; width: 100%; justify-content: flex-start; }
+.pron-chunk.playing, .wchip.playing { outline: 3px solid var(--focus); outline-offset: 1px; }
+.ipa { font-family: "Charis SIL", "Gentium Plus", "Segoe UI", "Noto Sans", sans-serif; color: var(--text-2); margin: .1rem 0 0 .2rem; overflow-wrap: anywhere; }
+.wchips { display: flex; flex-wrap: wrap; gap: .5rem .6rem; margin: .3rem 0 .6rem; }
+.wunit { display: inline-flex; align-items: stretch; max-width: 100%; }
+.wchip { appearance: none; font: inherit; font-family: Georgia, "Times New Roman", serif; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px 0 0 8px; padding: .3rem .65rem; min-height: 44px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; overflow-wrap: anywhere; }
+.wchip.has-tip { border-bottom: 3px dashed var(--warn); }
+.wstar { appearance: none; font: inherit; background: var(--surface-2); border: 1px solid var(--border); border-left: 0; border-radius: 0 8px 8px 0; min-width: 44px; min-height: 44px; cursor: pointer; color: var(--text); }
+.pron-list { list-style: none; padding: 0; margin: 0; }
+.pron-list li { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; padding: .35rem 0; border-top: 1px solid var(--border); }
+.pron-list .wchip { border-radius: 8px; flex-direction: row; gap: .4rem; align-items: baseline; }
+.tip-list { padding-left: 1.1rem; }
+.linkish { appearance: none; background: none; border: 0; padding: 0 .1rem; font: inherit; font-family: Georgia, serif; color: var(--link); text-decoration: underline; cursor: pointer; min-height: 32px; }

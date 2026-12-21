@@ -19,12 +19,12 @@ const EFFORT_OPTIONS = [['high', 'high — ละเอียด (แนะน�
 
 /** สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ (ไม่มี API key / ไม่มีเนื้อหางาน) */
 async function makeReport(days) {
-  const [sessions, attempts, errors, vault, submissions, drills, framelog, grammarProgress, grammarFlags] = await Promise.all([
-    getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'), getAll('drills'), getAll('framelog'),
+  const [sessions, attempts, errors, vault, submissions, drills, framelog, pronwords, grammarProgress, grammarFlags] = await Promise.all([
+    getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'), getAll('drills'), getAll('framelog'), getAll('pronwords'),
     getSetting('grammarProgress', {}), getSetting('grammarFlags', []),
   ]);
   return buildReport({
-    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, submissions, grammarProgress, grammarFlags,
+    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, submissions, grammarProgress, grammarFlags,
     readingItems: READING_ITEMS, camTasks: CAM_TASKS, camParts: CAM_PARTS, grammarItems: GRAMMAR_ITEMS, grammarTopics: GRAMMAR_TOPICS,
   });
 }

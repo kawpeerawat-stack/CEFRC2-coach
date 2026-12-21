@@ -25,11 +25,15 @@ const MIGRATIONS = [
   (db) => {
     db.createObjectStore('framelog', { keyPath: 'id' }).createIndex('at', 'at');
   },
-  // v4 — ตัวอย่าง: (db, tx) => { tx.objectStore('vault').createIndex('level', 'level'); },
+  // v4 — คำที่ออกเสียงยาก (โมดูล pron) ตารางทบทวนแบบ SM-2
+  (db) => {
+    db.createObjectStore('pronwords', { keyPath: 'id' }).createIndex('due', 'due');
+  },
+  // v5 — ตัวอย่าง: (db, tx) => { tx.objectStore('vault').createIndex('level', 'level'); },
 ];
 
 export const DB_VERSION = MIGRATIONS.length;
-export const STORES = ['settings', 'sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog'];
+export const STORES = ['settings', 'sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog', 'pronwords'];
 
 let dbPromise;
 export function openDB() {

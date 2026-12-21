@@ -124,6 +124,10 @@ export async function generate({ kind, payload }) {
     });
     return { summary: '[จำลอง] ตรวจได้เพียงไม่กี่รูปแบบจากกฎตัวอย่าง เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อให้ตรวจเนื้อหาในช่องจริง', items };
   }
+  if (kind === 'pronguide') {
+    // โหมดจำลองไม่แต่ง IPA ขึ้นมาเอง (IPA ปลอมจะสอนเสียงผิด) — คืนผลว่าง แล้วหน้าจอจะบอกให้เชื่อมต่อ Claude
+    return { chunks: [], words: [], sentenceStress: [], linking: [], traps: [], intonation: '', isMockResult: true };
+  }
   if (kind === 'challenge') {
     const n = (payload.turns || []).filter((t) => t.role === 'examiner').length;
     return { question: CHALLENGES[n % CHALLENGES.length] };

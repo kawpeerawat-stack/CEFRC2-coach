@@ -7,6 +7,7 @@ import { addDays } from './dates.js';
 import { drillStats, topConfusions } from './drill-engine.js';
 import { labStats, overuse } from './frames-engine.js';
 import { fnById } from './data/frames.js';
+import { pronStats } from './pron-engine.js';
 
 export const APP_VERSION = 'v3';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -16,7 +17,7 @@ const cut = (s, n = 110) => (String(s).length > n ? String(s).slice(0, n - 1) + 
 const day = (iso) => String(iso || '').slice(0, 10);
 
 /**
- * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, submissions, grammarProgress, grammarFlags,
+ * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, pronwords?, submissions, grammarProgress, grammarFlags,
  *            readingItems, camTasks, camParts, grammarItems, grammarTopics }
  */
 export function buildReport(d) {
@@ -126,6 +127,14 @@ export function buildReport(d) {
     L.push('- หมายเหตุ: "ผ่าน" = ใช้โครงถูกและเติมช่องครบเท่านั้น ไม่ได้ตัดสินว่าคำที่เติมถูกหรือเป็นธรรมชาติ');
     if (fOver.length) L.push(`- ใช้โครงเดียวซ้ำเกินไป: ${fOver.map((w) => `${fnById(w.fn).en} → ${w.frameId} (${w.count}/${w.of})`).join(' · ')}`);
     if (sOver.length) L.push(`- เติมช่องด้วยข้อความเดิมซ้ำ ${sOver.length} แบบ (ไม่แสดงเนื้อหา)`);
+  }
+
+    /* 6.7) ห้องฝึกออกเสียง (ไม่ใส่คำหรือประโยค มีแค่จำนวน ผลการทบทวนเป็นการประเมินตัวเอง) */
+  if ((d.pronwords || []).length) {
+    const ps = pronStats(d.pronwords, d.today);
+    section('6.7) ห้องฝึกออกเสียง (คำที่ติดดาวว่ายาก)');
+    L.push(`- คำที่ติดดาวไว้ ${ps.total} คำ · ถึงกำหนดทบทวน ${ps.due} · คล่องแล้ว (ทบทวนห่าง ≥ 15 วัน) ${ps.fluent} · ลืมซ้ำ (≥ 2 ครั้ง) ${ps.struggling}`);
+    L.push('- หมายเหตุ: ผลทบทวนเป็นการประเมินตัวเองจากการฟังเทียบต้นแบบ ไม่ใช่ผลวิเคราะห์เสียงของจริง');
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

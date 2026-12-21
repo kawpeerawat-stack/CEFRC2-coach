@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pronword.schema.json",
+  "title": "Pronunciation word card",
+  "description": "คำที่คุณครูติดดาวว่าออกเสียงยาก (store: pronwords) ทบทวนแบบ SM-2 · ผลทบทวนเป็นการประเมินตัวเอง ไม่ใช่ผลวิเคราะห์เสียง",
+  "type": "object",
+  "required": ["id", "type", "word", "ef", "interval", "reps", "lapses", "due"],
+  "properties": {
+    "id": { "type": "string", "description": "คำตัวพิมพ์เล็ก (หนึ่งคำหนึ่งแถว)" },
+    "type": { "const": "pron" },
+    "word": { "type": "string", "description": "คำตามที่เขียนในประโยคที่ติดดาวครั้งล่าสุด" },
+    "ipa": { "type": "string", "description": "IPA จากคู่มือ AI (ถ้ามี) อาจผิดได้ ควรเทียบพจนานุกรม" },
+    "sentence": { "type": "string", "maxLength": 300, "description": "ประโยคที่ใช้ฝึกฟังบริบท" },
+    "ef": { "type": "number" },
+    "interval": { "type": "integer", "description": "วัน" },
+    "reps": { "type": "integer" },
+    "lapses": { "type": "integer" },
+    "due": { "type": "string", "format": "date" },
+    "lastReviewed": { "type": ["string", "null"], "format": "date" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "_u": { "type": "string", "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)" }
+  }
+}

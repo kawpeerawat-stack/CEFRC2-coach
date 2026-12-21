@@ -120,7 +120,7 @@ export async function rate({ task, input, rubric, cfg }) {
 }
 
 export async function generate({ kind, payload, cfg }) {
-  const text = await call(cfg, buildGeneratePrompt(kind, payload), kind === 'nativize' ? 6000 : kind === 'framecheck' ? 3000 : 2000);
+  const text = await call(cfg, buildGeneratePrompt(kind, payload), kind === 'nativize' ? 6000 : kind === 'framecheck' ? 3000 : kind === 'pronguide' ? 3000 : 2000);
   return parseJSON(text, getLastRaw()?.stop);
 }
 
