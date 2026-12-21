@@ -128,6 +128,22 @@ export async function generate({ kind, payload }) {
     // โหมดจำลองไม่แต่ง IPA ขึ้นมาเอง (IPA ปลอมจะสอนเสียงผิด) — คืนผลว่าง แล้วหน้าจอจะบอกให้เชื่อมต่อ Claude
     return { chunks: [], words: [], sentenceStress: [], linking: [], traps: [], intonation: '', isMockResult: true };
   }
+  if (kind === 'c1upgrade') {
+    // จำลอง: ยกประโยคแรกที่ยาวพอ แล้ว "เปลี่ยน" แบบกลไก (ไม่ใช่การยกระดับจริง)
+    const sents = String(payload.paragraph || '').match(/[^.!?]+[.!?]/g) || [];
+    const first = sents.map((x) => x.trim()).find((x) => x.split(/\s+/).length >= 5);
+    if (!first) return { items: [] };
+    const rewrite = first.replace(/[.!?]$/, '') + ', in many cases.';
+    return { items: [{ original: first, rewrite, moves: ['hedge'], changes: [{ from: '', to: 'in many cases', move: 'hedge', why: '[จำลอง] ตัวอย่างการลดน้ำหนักคำยืนยัน' }], tip: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับการยกระดับจริง' }] };
+  }
+  if (kind === 'c1check') {
+    return { applied: true, natural: true, meaning: true, issues: [], better: '', thai: '[จำลอง] ไม่ได้ตรวจจริง — เชื่อมต่อ Claude เพื่อรับผลตรวจ' };
+  }
+  if (kind === 'c1scan') {
+    const t = String(payload.text || '');
+    const m = t.match(/\b(Although|While)\b[^,.]{3,80}/);
+    return { uses: m ? [{ move: 'concession', quote: m[0], natural: true, note: '[จำลอง] พบด้วยการค้นคำ ไม่ใช่การอ่านจริง' }] : [] };
+  }
   if (kind === 'ieltsband') {
     // ค่าจำลองจากความยาวเท่านั้น (ไม่ใช่การประเมินภาษา) — ใช้ทดสอบขั้นตอน
     const speaking = payload.kind === 'speaking';

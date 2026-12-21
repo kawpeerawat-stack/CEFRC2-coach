@@ -29,11 +29,15 @@ const MIGRATIONS = [
   (db) => {
     db.createObjectStore('pronwords', { keyPath: 'id' }).createIndex('due', 'due');
   },
-  // v5 — ตัวอย่าง: (db, tx) => { tx.objectStore('vault').createIndex('level', 'level'); },
+  // v5 — บันทึกการฝึกกลวิธีเขียนระดับ C1 (โมดูล c1): ยกระดับย่อหน้า / ลองเอง / ฝึกกับเรื่องใหม่ / ตรวจพบว่าใช้เอง
+  (db) => {
+    db.createObjectStore('c1log', { keyPath: 'id' }).createIndex('kind', 'kind');
+  },
+  // v6 — ตัวอย่าง: (db, tx) => { tx.objectStore('vault').createIndex('level', 'level'); },
 ];
 
 export const DB_VERSION = MIGRATIONS.length;
-export const STORES = ['settings', 'sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog', 'pronwords'];
+export const STORES = ['settings', 'sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog', 'pronwords', 'c1log'];
 
 let dbPromise;
 export function openDB() {

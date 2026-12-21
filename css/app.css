@@ -312,3 +312,31 @@ a.badge { text-decoration: none; }
 .mock-sum th, .mock-sum td { white-space: normal; }
 .causes .cause-row { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .35rem 0; border-top: 1px solid var(--border); }
 .causes output { min-width: 2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------- v12 ยกระดับเป็น C1 ---------- */
+.c1-sum { margin: 0 0 .4rem; }
+.c1-bar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
+.c1-bar .seg { display: block; height: 100%; }
+.seg-used { background: var(--series-1); }
+.seg-practised { background: var(--series-3); }
+.seg-seen { background: var(--series-2); }
+.seg-unseen { background: var(--surface-2); border: 1px solid var(--border); }
+.c1-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding: 0; margin: .4rem 0 .8rem; font-size: .88rem; }
+.c1-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
+.move-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: .5rem; }
+.move-card { display: grid; gap: .2rem; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-decoration: none; border-left: 4px solid var(--border); }
+.move-card:hover { border-color: var(--text-2); }
+.move-card.st-used { border-left-color: var(--series-1); }
+.move-card.st-practised { border-left-color: var(--series-3); }
+.move-card.st-seen { border-left-color: var(--series-2); }
+.move-name { font-weight: 700; }
+.move-chip { display: inline-block; font-size: .82rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); margin: 0 .2rem .2rem 0; }
+.diff { line-height: 1.7; margin: .1rem 0 .5rem; }
+.diff del, .changes del, .c1-upgrade del, .list del { color: var(--text-2); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.diff ins, .changes ins, .list ins { text-decoration: none; background: color-mix(in srgb, var(--series-1) 18%, transparent); border-radius: 3px; padding: 0 .1rem; }
+.orig { padding: .5rem .7rem; border-left: 3px solid var(--border); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+.mine { border-top: 1px dashed var(--border); margin-top: .4rem; padding-top: .3rem; }
+.changes { padding-left: 1.1rem; }
+.changes li { margin: .25rem 0; }
+.para-opt { display: flex; gap: .5rem; align-items: baseline; padding: .35rem 0; border-top: 1px solid var(--border); }
+.checks { list-style: none; padding: 0; }

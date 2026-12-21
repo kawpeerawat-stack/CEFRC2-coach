@@ -9,6 +9,8 @@ import { labStats, overuse } from './frames-engine.js';
 import { fnById } from './data/frames.js';
 import { pronStats } from './pron-engine.js';
 import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
+import { c1Stats } from './c1-engine.js';
+import { findMove } from './data/c1moves.js';
 
 export const APP_VERSION = 'v3';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -18,7 +20,7 @@ const cut = (s, n = 110) => (String(s).length > n ? String(s).slice(0, n - 1) + 
 const day = (iso) => String(iso || '').slice(0, 10);
 
 /**
- * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, pronwords?, ieltsTarget?, submissions, grammarProgress, grammarFlags,
+ * @param d { today, days, sessions, attempts, errors, vault, drills?, framelog?, pronwords?, ieltsTarget?, c1log?, submissions, grammarProgress, grammarFlags,
  *            readingItems, camTasks, camParts, grammarItems, grammarTopics }
  */
 export function buildReport(d) {
@@ -155,6 +157,17 @@ export function buildReport(d) {
       const causes = st.causes.map((c) => `${causesFor(id).find((x) => x.id === c.id)?.th || c.id} ${c.count}`).join(' · ');
       L.push(`- ข้อสอบจำลอง ${name}: บันทึก ${st.n} ครั้ง · 3 ครั้งล่าสุด ${last || '—'}${st.minScore != null ? ` · ต่ำสุด ${st.minScore}/40` : ''}${causes ? ` · สาเหตุข้อผิด (5 ครั้งล่าสุด): ${causes}` : ''}`);
     });
+  }
+
+  /* 6.9) ยกระดับเป็น C1: สถานะกลวิธี (ชื่อกลวิธีและจำนวนเท่านั้น ไม่มีประโยค) */
+  const c1 = c1Stats(d.c1log || []);
+  if (c1.upgrades || c1.transfers || c1.scans) {
+    const names = (ids) => ids.map((id) => findMove(id)?.en || id).join(', ') || '—';
+    section('6.9) กลวิธีเขียนระดับ C1');
+    L.push(`- ใช้เองแล้ว ${c1.summary.used}/${c1.summary.total} · ฝึกแล้ว ${c1.summary.practised} · เห็นแล้ว ${c1.summary.seen} · ยังไม่เคยเห็น ${c1.summary.unseen}`);
+    L.push(`- ยกระดับย่อหน้า ${c1.upgrades} ครั้ง · ฝึกกับเรื่องใหม่ ${c1.transfers} ครั้ง ผ่าน ${c1.transferOk} · ตรวจงานเขียน ${c1.scans} ชิ้น (ไม่นับโหมดจำลอง)`);
+    L.push(`- ใช้เองในงานเขียนแล้ว: ${names(c1.used)}`);
+    L.push(`- ฝึกผ่านแต่ยังไม่พบในงานเขียน: ${names(c1.practised)}`);
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

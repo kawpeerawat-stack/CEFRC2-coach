@@ -434,6 +434,7 @@ async function bandsView(sub) {
     card('ต่อจากนี้',
       h('div', { class: 'row wrap' },
         link('ส่งงานนี้ไปแก้ประโยคใน "ประโยคของฉัน"', `#/fixer/${sub.id}`, 'btn'),
+        !speakingKind && link('ตรวจกลวิธี C1 ที่ใช้เองในงานนี้', `#/c1/scan/${sub.id}`, 'btn'),
         link('ทำอีกชุด', `#${BASE}/${I.mode}`, 'btn'),
         link('กลับหน้าโหมด IELTS', '#' + BASE, 'btn'))));
 }

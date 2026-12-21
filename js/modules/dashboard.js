@@ -10,6 +10,7 @@ import { isDue } from '../srs.js';
 import { logSession } from '../sessions.js';
 import { todayISO, fmtDate, diffDays } from '../dates.js';
 import { refresh } from '../router.js';
+import { progress, summary } from '../c1-engine.js';
 
 export const title = 'แดชบอร์ด';
 const EXAMS = ['EF SET', 'Aptis Advanced', 'IELTS Academic', 'Cambridge C2 Proficiency', 'ผู้ตรวจจริง (Human rater)', 'อื่น ๆ'];
@@ -60,8 +61,8 @@ function checkpointForm(plan) {
 }
 
 export async function render(root) {
-  const [cfg, sessions, checkpoints, cando, subs, vault, attempts, drills, pronwords] = await Promise.all(
-    [loadConfig(), getAll('sessions'), getAll('checkpoints'), getAll('cando'), getAll('submissions'), getAll('vault'), getAll('attempts'), getAll('drills'), getAll('pronwords')]);
+  const [cfg, sessions, checkpoints, cando, subs, vault, attempts, drills, pronwords, c1log] = await Promise.all(
+    [loadConfig(), getAll('sessions'), getAll('checkpoints'), getAll('cando'), getAll('submissions'), getAll('vault'), getAll('attempts'), getAll('drills'), getAll('pronwords'), getAll('c1log')]);
   const plan = computePlan(cfg, sessions, checkpoints);
   const states = new Map(cando.map((r) => [r.id, r.state]));
   const hasData = sessions.length + subs.length + vault.length + cando.length > 0;
@@ -69,6 +70,7 @@ export async function render(root) {
   const dueCount = vault.filter((c) => isDue(c)).length;
   const drillDue = drills.filter((d) => d.due <= todayISO()).length;
   const pronDue = pronwords.filter((c) => c.due <= todayISO()).length;
+  const c1sum = summary(progress(c1log));
   const behind = plan.gap < -3;
 
   const self = SKILLS.map((x) => selfLevel(x.id, CANDO, states));
@@ -99,6 +101,7 @@ export async function render(root) {
       dueCount > 0 && h('p', {}, h('a', { href: '#/vault' }, `มีวลีถึงกำหนดทบทวน ${dueCount} รายการ`)),
       drillDue > 0 && h('p', {}, h('a', { href: '#/drill' }, `มีประโยคฝึกพูด/พิมพ์ตามถึงกำหนด ${drillDue} ประโยค`)),
       pronDue > 0 && h('p', {}, h('a', { href: '#/pron' }, `มีคำที่ออกเสียงยากถึงกำหนดทบทวน ${pronDue} คำ`)),
+      h('p', {}, h('a', { href: '#/c1', 'data-c1': '' }, `กลวิธีเขียน C1: ใช้เองแล้ว ${c1sum.used}/${c1sum.total} · ฝึกแล้ว ${c1sum.practised}`)),
       h('p', { class: 'muted' }, 'จุดเน้นของเฟสนี้: ' + plan.phase.focus.join(' · '))),
 
     card('ชั่วโมงฝึกสะสมเทียบแผน 24 เดือน', hoursChart(plan.series)),
