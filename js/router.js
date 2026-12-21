@@ -5,6 +5,7 @@ export const NAV = [
   { href: '#/', label: 'แดชบอร์ด', icon: '🏠', primary: true },
   { href: '#/diagnostic', label: 'วัดระดับ', icon: '🧭' },
   { href: '#/writing', label: 'เขียน', icon: '✍️', primary: true },
+  { href: '#/short', label: 'เขียนสั้นรายวัน', icon: '✏️' },
   { href: '#/speaking', label: 'พูด', icon: '🎙️', primary: true },
   { href: '#/reading', label: 'อ่าน', icon: '📖' },
   { href: '#/grammar', label: 'ไวยากรณ์', icon: '🧩' },

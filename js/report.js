@@ -10,6 +10,7 @@ import { fnById } from './data/frames.js';
 import { pronStats } from './pron-engine.js';
 import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 import { c1Stats } from './c1-engine.js';
+import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 
 export const APP_VERSION = 'v3';
@@ -168,6 +169,15 @@ export function buildReport(d) {
     L.push(`- ยกระดับย่อหน้า ${c1.upgrades} ครั้ง · ฝึกกับเรื่องใหม่ ${c1.transfers} ครั้ง ผ่าน ${c1.transferOk} · ตรวจงานเขียน ${c1.scans} ชิ้น (ไม่นับโหมดจำลอง)`);
     L.push(`- ใช้เองในงานเขียนแล้ว: ${names(c1.used)}`);
     L.push(`- ฝึกผ่านแต่ยังไม่พบในงานเขียน: ${names(c1.practised)}`);
+  }
+
+  /* 6.10) เขียนสั้นรายวัน (ตัวเลขเท่านั้น) */
+  const sw = shortStats(d.submissions || [], d.today, addDays, d.days || 14);
+  if (sw.total) {
+    const pc = (v) => (v == null ? '—' : `${v}%`);
+    section(`6.10) เขียนสั้นรายวัน (${d.days || 14} วันล่าสุด)`);
+    L.push(`- เขียน ${sw.recent} ชิ้นใน ${sw.daysWritten} วัน · ติดกันตอนนี้ ${sw.streak} วัน · ระดับที่เปิด ${sw.tier} · เฉลี่ย ${sw.avgWords ?? '—'} คำ`);
+    L.push(`- ตรวจด้วย Claude ${sw.checked} ชิ้น: ผ่าน ${pc(sw.passRate)} · ครบ 3 ประเด็น ${pc(sw.pointsRate)} · น้ำเสียงเหมาะ ${pc(sw.registerRate)} · ข้อผิดรวม ${sw.errors} จุด`);
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

@@ -340,3 +340,9 @@ a.badge { text-decoration: none; }
 .changes li { margin: .25rem 0; }
 .para-opt { display: flex; gap: .5rem; align-items: baseline; padding: .35rem 0; border-top: 1px solid var(--border); }
 .checks { list-style: none; padding: 0; }
+
+/* ---------- v13 เขียนสั้นรายวัน ---------- */
+.short-input { min-height: 11rem; font-family: Arial, Helvetica, sans-serif; font-size: 1rem; line-height: 1.6; }
+.wc[data-state="ok"] { color: var(--good, #1b7f3b); }
+.wc[data-state="over"] { color: var(--bad); }
+.short-check h3 { font-size: 1rem; margin: .8rem 0 .2rem; }

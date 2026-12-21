@@ -128,6 +128,14 @@ export async function generate({ kind, payload }) {
     // โหมดจำลองไม่แต่ง IPA ขึ้นมาเอง (IPA ปลอมจะสอนเสียงผิด) — คืนผลว่าง แล้วหน้าจอจะบอกให้เชื่อมต่อ Claude
     return { chunks: [], words: [], sentenceStress: [], linking: [], traps: [], intonation: '', isMockResult: true };
   }
+  if (kind === 'shortcheck') {
+    // จำลอง: ถือว่าครบทุกประเด็นถ้ายาวพอ และยกคำแรก ๆ ของงานเป็นหลักฐาน (ไม่ได้อ่านจริง)
+    const words = String(payload.text || '').trim().split(/\s+/).filter(Boolean);
+    const quote = words.slice(0, 3).join(' ');
+    return { points: (payload.task?.points || []).map((_, i) => ({ i: i + 1, covered: words.length >= 10, quote })),
+      register: { ok: true, note: '[จำลอง] ไม่ได้ตรวจน้ำเสียงจริง' }, errors: [], precise: [], move: null,
+      overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับคำแนะนำจริง' };
+  }
   if (kind === 'c1upgrade') {
     // จำลอง: ยกประโยคแรกที่ยาวพอ แล้ว "เปลี่ยน" แบบกลไก (ไม่ใช่การยกระดับจริง)
     const sents = String(payload.paragraph || '').match(/[^.!?]+[.!?]/g) || [];

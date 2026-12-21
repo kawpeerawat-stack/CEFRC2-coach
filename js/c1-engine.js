@@ -183,9 +183,9 @@ export function nextPractice(moveId, log) {
   return m.practice[count.indexOf(min)];
 }
 
-/** งานเขียนของคุณครูที่ใช้เป็นต้นทางได้ (งานเขียน / Mediation / IELTS Writing) */
+/** งานเขียนของคุณครูที่ใช้เป็นต้นทางได้ (งานเขียน / Mediation / เขียนสั้นรายวัน / IELTS Writing) */
 export const isWritingSource = (s) => !!s && typeof s.text === 'string' && s.text.trim().length > 0
-  && (s.module === 'writing' || s.module === 'mediation' || (s.module === 'ielts' && s.skill === 'writing'));
+  && (s.module === 'writing' || s.module === 'mediation' || s.module === 'short' || (s.module === 'ielts' && s.skill === 'writing'));
 
 /** สรุปสำหรับรายงาน (ไม่มีข้อความของคุณครู) */
 export function c1Stats(log) {

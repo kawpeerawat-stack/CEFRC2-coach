@@ -8,9 +8,10 @@ import { c2Ready, selfLevel, evidenceLevel, attemptLevel, levelLabel } from '../
 import { CANDO } from '../data/cando.js';
 import { isDue } from '../srs.js';
 import { logSession } from '../sessions.js';
-import { todayISO, fmtDate, diffDays } from '../dates.js';
+import { todayISO, fmtDate, diffDays, addDays } from '../dates.js';
 import { refresh } from '../router.js';
 import { progress, summary } from '../c1-engine.js';
+import { streak } from '../short-engine.js';
 
 export const title = 'แดชบอร์ด';
 const EXAMS = ['EF SET', 'Aptis Advanced', 'IELTS Academic', 'Cambridge C2 Proficiency', 'ผู้ตรวจจริง (Human rater)', 'อื่น ๆ'];
@@ -71,6 +72,7 @@ export async function render(root) {
   const drillDue = drills.filter((d) => d.due <= todayISO()).length;
   const pronDue = pronwords.filter((c) => c.due <= todayISO()).length;
   const c1sum = summary(progress(c1log));
+  const sst = streak(subs, todayISO(), addDays);
   const behind = plan.gap < -3;
 
   const self = SKILLS.map((x) => selfLevel(x.id, CANDO, states));
@@ -101,6 +103,7 @@ export async function render(root) {
       dueCount > 0 && h('p', {}, h('a', { href: '#/vault' }, `มีวลีถึงกำหนดทบทวน ${dueCount} รายการ`)),
       drillDue > 0 && h('p', {}, h('a', { href: '#/drill' }, `มีประโยคฝึกพูด/พิมพ์ตามถึงกำหนด ${drillDue} ประโยค`)),
       pronDue > 0 && h('p', {}, h('a', { href: '#/pron' }, `มีคำที่ออกเสียงยากถึงกำหนดทบทวน ${pronDue} คำ`)),
+      h('p', {}, h('a', { href: '#/short', 'data-short': '' }, sst.today ? `เขียนสั้นรายวัน: วันนี้เขียนแล้ว · ติดกัน ${sst.days} วัน` : `เขียนสั้นรายวัน: วันนี้ยังไม่ได้เขียน${sst.days ? ` (ติดกัน ${sst.days} วัน)` : ''}`)),
       h('p', {}, h('a', { href: '#/c1', 'data-c1': '' }, `กลวิธีเขียน C1: ใช้เองแล้ว ${c1sum.used}/${c1sum.total} · ฝึกแล้ว ${c1sum.practised}`)),
       h('p', { class: 'muted' }, 'จุดเน้นของเฟสนี้: ' + plan.phase.focus.join(' · '))),
 

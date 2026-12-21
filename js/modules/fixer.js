@@ -13,8 +13,8 @@ import { splitSentences, verifyItems, patternStats, patternLabel, patternCategor
 
 export const title = 'ประโยคของฉัน';
 
-const SOURCE_MODULES = ['writing', 'speaking', 'mediation', 'ielts'];
-const MODULE_TH = { writing: 'เขียน', speaking: 'พูด', mediation: 'Mediation', ielts: 'IELTS' };
+const SOURCE_MODULES = ['writing', 'speaking', 'mediation', 'ielts', 'short'];
+const MODULE_TH = { writing: 'เขียน', speaking: 'พูด', mediation: 'Mediation', ielts: 'IELTS', short: 'เขียนสั้น' };
 
 const subLabel = (s) => {
   const t = findTask(s.taskId);
