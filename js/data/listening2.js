@@ -22,7 +22,7 @@ export const LISTENING_MORE = [
     ],
     questions: [
       { id: 'q1', tag: 'detail', stem: 'How many nights does the caller want to stay?', options: ['Two', 'Three', 'Four', 'Seventeen'], answer: 1, explanation: '"a room for three nights"' },
-      { id: 'q2', tag: 'detail', stem: 'Why does the caller want a twin room?', options: ['It is cheaper.', 'She is travelling with a colleague.', 'It has a river view.', 'The double rooms are full.'], answer: 1, explanation: '"I\'m travelling with a colleague"' },
+      { id: 'q2', tag: 'detail', stem: 'Why does the caller want a twin room?', options: ['It is cheaper than a double.', 'She is with a colleague.', 'It has a view of the river.', 'The double rooms are all full.'], answer: 1, explanation: '"I\'m travelling with a colleague"' },
       { id: 'q3', tag: 'detail', stem: 'What is included in the price of fifty-five pounds?', options: ['Parking', 'Breakfast', 'A river view', 'Dinner'], answer: 1, explanation: '"that includes breakfast"' },
       { id: 'q4', tag: 'detail', stem: 'Where can the caller park?', options: ['In the guesthouse car park', 'In a public car park nearby', 'On the street outside', 'There is no parking at all'], answer: 1, explanation: '"a public one just around the corner"' },
       { id: 'q5', tag: 'detail', stem: 'What must the caller pay before arriving?', options: ['Nothing', 'The first night', 'All three nights', 'A ten-pound fee'], answer: 1, explanation: '"we ask for the first night in advance"' },
@@ -55,10 +55,10 @@ export const LISTENING_MORE = [
       { sp: 'P', text: 'I will. Thanks very much for your help.' },
     ],
     questions: [
-      { id: 'q1', tag: 'detail', stem: 'Why is the patient calling?', options: ['She has a high temperature.', 'She has had a cough for nearly two weeks.', 'She wants to change her doctor.', 'She needs a new prescription.'], answer: 1, explanation: '"I\'ve had a bad cough for nearly two weeks"' },
+      { id: 'q1', tag: 'detail', stem: 'Why is the patient calling?', options: ['She has had a high temperature.', 'She has had a cough for two weeks.', 'She wants to change her doctor.', 'She needs a repeat prescription soon.'], answer: 1, explanation: '"I\'ve had a bad cough for nearly two weeks"' },
       { id: 'q2', tag: 'detail', stem: 'When is the appointment?', options: ['Today at ten forty', 'Tuesday at ten forty', 'Thursday at ten forty', 'Thursday at ten fourteen'], answer: 2, explanation: '"Thursday at ten forty"' },
-      { id: 'q3', tag: 'inference', stem: 'Why does the patient choose not to join the waiting list?', options: ['She is working today.', 'She does not want to wait all day without knowing.', 'The doctor is unavailable.', 'She feels better now.'], answer: 1, explanation: '"I\'d rather not wait around all day"' },
-      { id: 'q4', tag: 'detail', stem: 'What should the patient bring?', options: ['Her passport', 'A list of the medicine she is taking', 'A letter from her employer', 'Her test results'], answer: 1, explanation: '"bring a list of any medicine you\'re taking"' },
+      { id: 'q3', tag: 'inference', stem: 'Why does the patient choose not to join the waiting list?', options: ['She has to work for most of today.', 'She would rather not wait all day.', 'The doctor is not working today.', 'She is already feeling much better.'], answer: 1, explanation: '"I\'d rather not wait around all day"' },
+      { id: 'q4', tag: 'detail', stem: 'What should the patient bring?', options: ['Her passport or ID card', 'A list of her medicine', 'A letter from her employer', 'Her recent test results'], answer: 1, explanation: '"bring a list of any medicine you\'re taking"' },
     ],
     vocab: [
       { w: 'make an appointment', pos: 'phr', lv: 'B1', th: 'นัดหมาย' },
@@ -84,7 +84,7 @@ export const LISTENING_MORE = [
       { id: 'q1', tag: 'detail', stem: 'Why is the Oxford train late?', options: ['Bad weather', 'A signal problem', 'A missing driver', 'Engineering work'], answer: 1, explanation: '"due to a signal problem"' },
       { id: 'q2', tag: 'detail', stem: 'How late is the Oxford train expected to be?', options: ['About fifteen minutes', 'About twenty minutes', 'About thirty minutes', 'About an hour'], answer: 1, explanation: '"approximately twenty minutes"' },
       { id: 'q3', tag: 'detail', stem: 'Where does the Bristol train now leave from?', options: ['Platform four', 'Platform six', 'Platform nine', 'Platform two'], answer: 1, explanation: '"will now depart from platform six"' },
-      { id: 'q4', tag: 'inference', stem: 'What should passengers do if they see a bag with no owner?', options: ['Take it to the ticket office', 'Tell a member of staff', 'Open it to find the owner', 'Ignore it'], answer: 1, explanation: '"please inform a member of staff immediately"' },
+      { id: 'q4', tag: 'inference', stem: 'What should passengers do if they see a bag with no owner?', options: ['Take it to the ticket office', 'Tell a member of staff', 'Open it to find the owner', 'Leave it where it is'], answer: 1, explanation: '"please inform a member of staff immediately"' },
     ],
     vocab: [
       { w: 'passengers', head: 'passenger', pos: 'n', lv: 'B1', th: 'ผู้โดยสาร' },
@@ -111,9 +111,9 @@ export const LISTENING_MORE = [
       { sp: 'T', text: 'Yes, that would really help. Let\'s see how things go over the next month and speak again before the end of term.' },
     ],
     questions: [
-      { id: 'q1', tag: 'detail', stem: 'What is the teacher\'s concern?', options: ['Leo\'s behaviour in class', 'Leo\'s late and unfinished homework', 'Leo\'s football injury', 'Leo\'s attendance'], answer: 1, explanation: '"He\'s handed in the last three pieces late"' },
-      { id: 'q2', tag: 'inference', stem: 'Why is Leo probably having problems with homework?', options: ['He finds the subject too difficult.', 'His new football training takes a lot of time.', 'He does not have a computer.', 'He is ill.'], answer: 1, explanation: 'แม่บอกว่าเริ่มซ้อมฟุตบอลสัปดาห์ละ 3 เย็น จึงจัดเวลาไม่ทัน' },
-      { id: 'q3', tag: 'detail', stem: 'What does the teacher suggest?', options: ['Leo should stop playing football.', 'Leo should go to the lunchtime homework club.', 'Leo should change class.', 'Leo should get a private tutor.'], answer: 1, explanation: '"Our homework club runs every lunchtime"' },
+      { id: 'q1', tag: 'detail', stem: 'What is the teacher\'s concern?', options: ['Leo\'s behaviour in class', 'Leo\'s late, unfinished homework', 'A football injury Leo has had', 'How often Leo is absent from school'], answer: 1, explanation: '"He\'s handed in the last three pieces late"' },
+      { id: 'q2', tag: 'inference', stem: 'Why is Leo probably having problems with homework?', options: ['He finds the subjects much too difficult now.', 'Football training takes up his evenings.', 'He has no computer to work on.', 'He has been ill for several weeks.'], answer: 1, explanation: 'แม่บอกว่าเริ่มซ้อมฟุตบอลสัปดาห์ละ 3 เย็น จึงจัดเวลาไม่ทัน' },
+      { id: 'q3', tag: 'detail', stem: 'What does the teacher suggest?', options: ['Leo should stop playing football.', 'Leo should join the homework club.', 'Leo should move to a different class.', 'Leo should have a private tutor.'], answer: 1, explanation: '"Our homework club runs every lunchtime"' },
       { id: 'q4', tag: 'detail', stem: 'When will they speak again?', options: ['Next week', 'Before the end of term', 'At the end of the year', 'Tomorrow'], answer: 1, explanation: '"speak again before the end of term"' },
     ],
     vocab: [
@@ -143,7 +143,7 @@ export const LISTENING_MORE = [
       { sp: 'G', text: 'The ideas are simple. Changing habits is the hard part. That\'s why I recommend starting with just one change and sticking to it for a month.' },
     ],
     questions: [
-      { id: 'q1', tag: 'main', stem: 'According to the guest, why do households waste food?', options: ['Because of one big mistake', 'Because of many small everyday habits', 'Because food is too cheap', 'Because shops sell bad food'], answer: 1, explanation: '"It\'s the result of lots of small habits"' },
+      { id: 'q1', tag: 'main', stem: 'According to the guest, why do households waste food?', options: ['Because of one big mistake each week', 'Because of many small everyday habits', 'Because food in shops is too cheap', 'Because shops sell food of poor quality'], answer: 1, explanation: '"It\'s the result of lots of small habits"' },
       { id: 'q2', tag: 'detail', stem: 'What does a "use by" date relate to?', options: ['Taste', 'Price', 'Safety', 'Freshness only'], answer: 2, explanation: '"Use by is about safety"' },
       { id: 'q3', tag: 'detail', stem: 'What does the guest say about food after its "best before" date?', options: ['It must be thrown away.', 'It is often still safe to eat.', 'It is dangerous for children.', 'It tastes better.'], answer: 1, explanation: '"in many cases it\'s still perfectly safe to eat"' },
       { id: 'q4', tag: 'detail', stem: 'Which of these is NOT one of the guest\'s three tips?', options: ['Check what you have and make a list', 'Store food properly', 'Use leftovers as ingredients', 'Buy food that is on offer'], answer: 3, explanation: 'การซื้อของลดราคาเป็นสาเหตุ ไม่ใช่คำแนะนำ' },
@@ -179,8 +179,8 @@ export const LISTENING_MORE = [
       { id: 'q1', tag: 'detail', stem: 'What has the candidate been doing for the last four years?', options: ['Managing projects', 'Working in customer service', 'Training as a teacher', 'Studying at university'], answer: 1, explanation: '"I\'ve been working in customer service"' },
       { id: 'q2', tag: 'detail', stem: 'What went wrong before the training day?', options: ['The room was double-booked.', 'The trainer was ill.', 'Too few staff signed up.', 'The timetable was lost.'], answer: 1, explanation: '"the trainer called in sick"' },
       { id: 'q3', tag: 'detail', stem: 'What lesson did the candidate learn?', options: ['Always cancel if there is a problem', 'Always have a backup plan', 'Never trust colleagues', 'Keep training days short'], answer: 1, explanation: '"I learned to always have a backup plan"' },
-      { id: 'q4', tag: 'detail', stem: 'What weakness does the candidate mention?', options: ['Being late', 'Difficulty delegating tasks', 'Public speaking', 'Using technology'], answer: 1, explanation: '"I sometimes find it hard to delegate"' },
-      { id: 'q5', tag: 'purpose', stem: 'Why does the candidate ask about professional development?', options: ['To show interest in growing in the job', 'To ask for a higher salary', 'To avoid answering a question', 'To complain about the company'], answer: 0, explanation: 'ถามเรื่องโอกาสพัฒนาตนเอง แสดงความตั้งใจเติบโตในงาน' },
+      { id: 'q4', tag: 'detail', stem: 'What weakness does the candidate mention?', options: ['Being late for meetings', 'Finding it hard to delegate', 'Fear of public speaking', 'Difficulty using new technology'], answer: 1, explanation: '"I sometimes find it hard to delegate"' },
+      { id: 'q5', tag: 'purpose', stem: 'Why does the candidate ask about professional development?', options: ['To show interest in growing in the role', 'To find out whether the salary will rise', 'To avoid answering a difficult question', 'To complain about her current company'], answer: 0, explanation: 'ถามเรื่องโอกาสพัฒนาตนเอง แสดงความตั้งใจเติบโตในงาน' },
     ],
     vocab: [
       { w: 'applied for', head: 'apply for', pos: 'phr v', lv: 'B1', th: 'สมัคร (งาน)' },
@@ -207,9 +207,9 @@ export const LISTENING_MORE = [
     ],
     questions: [
       { id: 'q1', tag: 'detail', stem: 'How long is the tour?', options: ['About thirty minutes', 'About an hour', 'About ninety minutes', 'About two hours'], answer: 2, explanation: '"We\'ll be out for about ninety minutes"' },
-      { id: 'q2', tag: 'detail', stem: 'Why is most of the old town closed to traffic?', options: ['To protect the market', 'Because the streets are very narrow', 'Because of the river', 'Because of a festival'], answer: 1, explanation: 'ถนนแคบเพราะสร้างก่อนยุครถยนต์' },
+      { id: 'q2', tag: 'detail', stem: 'Why is most of the old town closed to traffic?', options: ['To protect the market square', 'Its streets are very narrow', 'It is too close to the river', 'A festival is taking place'], answer: 1, explanation: 'ถนนแคบเพราะสร้างก่อนยุครถยนต์' },
       { id: 'q3', tag: 'detail', stem: 'Where did the town\'s wealth come from in the Middle Ages?', options: ['Fishing', 'Wool', 'Tourism', 'The church'], answer: 1, explanation: '"wool was the source of the town\'s wealth"' },
-      { id: 'q4', tag: 'purpose', stem: 'Why does the guide give "a word of warning"?', options: ['The café is expensive.', 'The steps to the river are steep.', 'The bridge is closed.', 'The tour may finish late.'], answer: 1, explanation: '"fairly steep steps ... please take care"' },
+      { id: 'q4', tag: 'purpose', stem: 'Why does the guide give "a word of warning"?', options: ['The café at the bottom is expensive.', 'The steps to the river are steep.', 'The old bridge is closed today.', 'The tour may finish later than planned.'], answer: 1, explanation: '"fairly steep steps ... please take care"' },
       { id: 'q5', tag: 'detail', stem: 'Where does the tour finish?', options: ['At the station', 'At the old bridge', 'At the café', 'In the market square'], answer: 1, explanation: '"the tour ends at the old bridge"' },
     ],
     vocab: [
@@ -240,10 +240,10 @@ export const LISTENING_MORE = [
       { sp: 'C', text: 'Monday\'s fine, but not before four. I\'ve got a lab session.' },
     ],
     questions: [
-      { id: 'q1', tag: 'detail', stem: 'What must the presentation be about?', options: ['A global problem', 'A local environmental issue', 'School rules', 'Transport history'], answer: 1, explanation: '"a local environmental issue"' },
+      { id: 'q1', tag: 'detail', stem: 'What must the presentation be about?', options: ['A global environmental problem', 'A local environmental issue', 'School rules and discipline', 'The history of local transport'], answer: 1, explanation: '"a local environmental issue"' },
       { id: 'q2', tag: 'inference', stem: 'Why do they decide to interview parents?', options: ['Measuring pollution would be difficult.', 'The teacher told them to.', 'Parents asked to be interviewed.', 'It is faster to write slides.'], answer: 0, explanation: 'Priya กังวลว่าหาข้อมูลวัดมลพิษไม่ได้ จึงเปลี่ยนเป็นสัมภาษณ์' },
       { id: 'q3', tag: 'detail', stem: 'Who will write the questionnaire?', options: ['Maya', 'Tom', 'Priya', 'All of them'], answer: 0, explanation: 'Maya: "I\'m happy to write the questionnaire"' },
-      { id: 'q4', tag: 'detail', stem: 'Why does Priya want someone to come with her?', options: ['She does not know the area.', 'She feels uncomfortable approaching strangers alone.', 'She cannot speak English well.', 'She has no time.'], answer: 1, explanation: '"It\'s a bit awkward approaching strangers alone"' },
+      { id: 'q4', tag: 'detail', stem: 'Why does Priya want someone to come with her?', options: ['She does not know the area well.', 'She feels awkward talking to strangers.', 'She is not confident in her English.', 'She has no free time before Monday.'], answer: 1, explanation: '"It\'s a bit awkward approaching strangers alone"' },
       { id: 'q5', tag: 'detail', stem: 'When can they meet on Monday?', options: ['In the morning', 'At lunchtime', 'After four o\'clock', 'Before four o\'clock'], answer: 2, explanation: '"not before four"' },
     ],
     vocab: [
@@ -272,10 +272,10 @@ export const LISTENING_MORE = [
     ],
     questions: [
       { id: 'q1', tag: 'main', stem: 'What assumption does the lecturer challenge?', options: ['That memory improves with age', 'That forgetting is simply a failure', 'That students revise too much', 'That memory cannot be studied'], answer: 1, explanation: '"forgetting is simply a failure. In fact, forgetting serves a purpose"' },
-      { id: 'q2', tag: 'detail', stem: 'Which information is most likely to be retained?', options: ['Information we hear only once', 'Information we revisit, connect or use', 'Information that is very long', 'Information we read quickly'], answer: 1, explanation: '"Information we revisit, connect ... or use ... more likely to be retained"' },
-      { id: 'q3', tag: 'inference', stem: 'Why can rereading notes be misleading?', options: ['It takes too long.', 'Familiar material feels learned even when it is not.', 'Notes are often wrong.', 'It is too difficult.'], answer: 1, explanation: '"familiarity can be deceptive"' },
-      { id: 'q4', tag: 'detail', stem: 'What is "spacing"?', options: ['Leaving gaps in your notes', 'Studying in several short sessions over time', 'Studying in a quiet space', 'Studying only the night before'], answer: 1, explanation: '"several short sessions spread over days or weeks"' },
-      { id: 'q5', tag: 'tone', stem: 'How does the lecturer present these principles at the end?', options: ['As guaranteed to work for everyone', 'As reliable but not magic', 'As outdated', 'As unproven'], answer: 1, explanation: '"They are not magic. They are, however, among the most reliable tools"' },
+      { id: 'q2', tag: 'detail', stem: 'Which information is most likely to be retained?', options: ['Information we hear or read only once', 'Information we revisit, connect or use', 'Information that is presented at length', 'Information we skim through quickly'], answer: 1, explanation: '"Information we revisit, connect ... or use ... more likely to be retained"' },
+      { id: 'q3', tag: 'inference', stem: 'Why can rereading notes be misleading?', options: ['It takes too much of students\' time.', 'Familiarity can feel like real learning.', 'Students\' notes are often inaccurate.', 'It is harder than most other methods.'], answer: 1, explanation: '"familiarity can be deceptive"' },
+      { id: 'q4', tag: 'detail', stem: 'What is "spacing"?', options: ['Leaving gaps between lines in notes', 'Short sessions spread over time', 'Studying in a quiet, open space', 'Studying only the night before'], answer: 1, explanation: '"several short sessions spread over days or weeks"' },
+      { id: 'q5', tag: 'tone', stem: 'How does the lecturer present these principles at the end?', options: ['As guaranteed to work for everyone', 'As reliable but not a magic solution', 'As outdated and rarely useful now', 'As interesting but still unproven'], answer: 1, explanation: '"They are not magic. They are, however, among the most reliable tools"' },
     ],
     vocab: [
       { w: 'challenge', pos: 'v', lv: 'C1', th: 'โต้แย้ง ตั้งคำถามต่อ (ความเชื่อ)' },
@@ -305,9 +305,9 @@ export const LISTENING_MORE = [
     ],
     questions: [
       { id: 'q1', tag: 'detail', stem: 'What used to be the typical story about small towns?', options: ['Young people stayed there all their lives.', 'Young people left for cities and did not return.', 'Small towns grew faster than cities.', 'Cities were too expensive to move to.'], answer: 1, explanation: '"left for the big cities, and never came back"' },
-      { id: 'q2', tag: 'detail', stem: 'Which benefit of new residents is mentioned?', options: ['Better roads', 'More pupils for struggling schools', 'Lower taxes', 'More jobs in factories'], answer: 1, explanation: '"schools that were struggling to stay open suddenly have more pupils"' },
-      { id: 'q3', tag: 'detail', stem: 'What problem does Host 2 raise?', options: ['Newcomers do not spend money.', 'Rising house prices may push out local people.', 'The internet is too slow.', 'Shops close too early.'], answer: 1, explanation: '"locals can find themselves priced out"' },
-      { id: 'q4', tag: 'purpose', stem: 'Why do some towns invest in shared workspaces?', options: ['To earn rent from businesses', 'To connect remote workers with local businesses', 'To replace schools', 'To attract tourists'], answer: 1, explanation: '"bring remote workers into contact with local businesses"' },
+      { id: 'q2', tag: 'detail', stem: 'Which benefit of new residents is mentioned?', options: ['Better roads and transport links', 'More pupils for struggling schools', 'Lower local taxes for everyone', 'New jobs in local factories and farms'], answer: 1, explanation: '"schools that were struggling to stay open suddenly have more pupils"' },
+      { id: 'q3', tag: 'detail', stem: 'What problem does Host 2 raise?', options: ['Newcomers spend little money locally.', 'Rising house prices may push locals out.', 'The internet in small towns is too slow for work.', 'Local shops tend to close too early.'], answer: 1, explanation: '"locals can find themselves priced out"' },
+      { id: 'q4', tag: 'purpose', stem: 'Why do some towns invest in shared workspaces?', options: ['To earn extra rent from local businesses', 'To link remote workers with local firms', 'To replace the town\'s empty schools', 'To attract more tourists to the centre'], answer: 1, explanation: '"bring remote workers into contact with local businesses"' },
       { id: 'q5', tag: 'main', stem: 'What is the speakers\' conclusion?', options: ['Remote work always harms small towns.', 'Remote work always helps small towns.', 'The effect depends on how the town responds.', 'People should return to offices.'], answer: 2, explanation: '"It\'s what the town does with it that counts"' },
     ],
     vocab: [
@@ -336,11 +336,11 @@ export const LISTENING_MORE = [
       { sp: 'N', text: 'In the meantime, people are advised to stay out of the sun during the hottest part of the day, drink plenty of water, and check on elderly neighbours.' },
     ],
     questions: [
-      { id: 'q1', tag: 'detail', stem: 'Why do cities stay warm after sunset?', options: ['Because of car exhaust only', 'Building materials release stored heat slowly', 'Because there are more people', 'Because of air conditioning'], answer: 1, explanation: '"absorb heat during the day and release it slowly at night"' },
-      { id: 'q2', tag: 'vocab', stem: 'The "urban heat island effect" refers to', options: ['islands near cities getting hotter', 'cities being warmer than surrounding areas', 'heat caused by factories', 'hot weather on islands'], answer: 1, explanation: 'เมืองร้อนกว่าพื้นที่ชนบทรอบ ๆ' },
+      { id: 'q1', tag: 'detail', stem: 'According to the reporter, why do cities stay warm after sunset?', options: ['Car exhaust traps heat in the streets', 'Buildings release stored heat slowly', 'More people live closely together', 'Air conditioning heats the air outside'], answer: 1, explanation: '"absorb heat during the day and release it slowly at night"' },
+      { id: 'q2', tag: 'vocab', stem: 'The "urban heat island effect" refers to', options: ['islands near cities getting hotter', 'cities being warmer than nearby areas', 'extra heat produced by city factories', 'unusually hot weather on islands'], answer: 1, explanation: 'เมืองร้อนกว่าพื้นที่ชนบทรอบ ๆ' },
       { id: 'q3', tag: 'detail', stem: 'What do lighter-coloured roofs do?', options: ['Absorb more heat', 'Reflect more sunlight', 'Produce electricity', 'Collect rainwater'], answer: 1, explanation: '"reflect more sunlight instead of absorbing it"' },
       { id: 'q4', tag: 'inference', stem: 'Why does the planner say decisions now matter for twenty years\' time?', options: ['Trees take years to grow.', 'Elections happen every twenty years.', 'Roofs last twenty years.', 'Heatwaves come every twenty years.'], answer: 0, explanation: '"trees take years to grow"' },
-      { id: 'q5', tag: 'detail', stem: 'Which advice is given to the public?', options: ['Go to the countryside', 'Check on elderly neighbours', 'Paint your roof white', 'Plant a tree'], answer: 1, explanation: '"check on elderly neighbours"' },
+      { id: 'q5', tag: 'detail', stem: 'Which advice is given to the public?', options: ['Go to the countryside', 'Check on elderly neighbours', 'Paint your roof a lighter colour', 'Plant trees in your garden'], answer: 1, explanation: '"check on elderly neighbours"' },
     ],
     vocab: [
       { w: 'issued a warning', head: 'issue a warning', pos: 'phr', lv: 'C1', th: 'ออกคำเตือน' },
@@ -372,11 +372,11 @@ export const LISTENING_MORE = [
       { sp: 'B', text: 'I\'d add one caveat: the "how" has to be decided by educators, with evidence, rather than by whatever the technology happens to make easy.' },
     ],
     questions: [
-      { id: 'q1', tag: 'detail', stem: 'Why does the head teacher oppose a ban?', options: ['AI tools are cheap.', 'Students already use them, and schools can teach critical use.', 'Teachers want to save time.', 'Parents demanded it.'], answer: 1, explanation: '"Students already have access ... we forfeit the chance to teach students how to use them critically"' },
-      { id: 'q2', tag: 'tone', stem: 'How does the researcher respond to the head teacher\'s optimism?', options: ['With complete agreement', 'With partial agreement and some concern', 'With anger', 'With no opinion'], answer: 1, explanation: '"Up to a point" + "I\'m wary of the assumption"' },
-      { id: 'q3', tag: 'main', stem: 'What is the researcher\'s main concern?', options: ['AI tools are too expensive.', 'Removing the struggle of producing work may stop skills from developing.', 'Teachers will lose their jobs.', 'Students will stop reading.'], answer: 1, explanation: '"the underlying skill never develops"' },
-      { id: 'q4', tag: 'inference', stem: 'Why does the researcher reject the calculator comparison?', options: ['Calculators were banned.', 'Calculators do a narrow task, while AI can do the whole piece of work.', 'Calculators are older.', 'Calculators are less accurate.'], answer: 1, explanation: '"A calculator performs a narrow, well-defined task. These tools can produce an entire essay"' },
-      { id: 'q5', tag: 'detail', stem: 'What caveat does the researcher add at the end?', options: ['Technology companies should decide.', 'Educators should decide how, based on evidence.', 'Students should decide for themselves.', 'Governments should ban AI.'], answer: 1, explanation: '"has to be decided by educators, with evidence"' },
+      { id: 'q1', tag: 'detail', stem: 'Why does the head teacher oppose a ban?', options: ['AI tools have become cheap enough for every school.', 'Schools can teach students to use them critically.', 'Teachers can save a great deal of marking time.', 'Parents have asked schools to allow these tools.'], answer: 1, explanation: '"Students already have access ... we forfeit the chance to teach students how to use them critically"' },
+      { id: 'q2', tag: 'tone', stem: 'How does the researcher respond to the head teacher\'s optimism?', options: ['With complete and enthusiastic agreement', 'With partial agreement and some concern', 'With open irritation at the suggestion', 'With no clear opinion either way'], answer: 1, explanation: '"Up to a point" + "I\'m wary of the assumption"' },
+      { id: 'q3', tag: 'main', stem: 'What is the researcher\'s main concern?', options: ['AI tools are still far too expensive for most schools.', 'Skills may not develop if the struggle is removed.', 'Teachers may lose their jobs to the technology.', 'Students will stop reading books for pleasure.'], answer: 1, explanation: '"the underlying skill never develops"' },
+      { id: 'q4', tag: 'inference', stem: 'Why does the researcher reject the calculator comparison?', options: ['Calculators were banned in schools for years.', 'AI can do a whole task, not just a narrow one.', 'Calculators are much older than AI tools.', 'Calculators are less accurate than people think.'], answer: 1, explanation: '"A calculator performs a narrow, well-defined task. These tools can produce an entire essay"' },
+      { id: 'q5', tag: 'detail', stem: 'What caveat does the researcher add at the end?', options: ['Technology companies should decide how.', 'Educators should decide, using evidence.', 'Students should decide for themselves.', 'Governments should ban AI tools entirely.'], answer: 1, explanation: '"has to be decided by educators, with evidence"' },
     ],
     vocab: [
       { w: 'at arm\'s length', pos: 'idiom', lv: 'C2', th: 'เว้นระยะห่าง ไม่ให้ใกล้ชิดเกินไป' },

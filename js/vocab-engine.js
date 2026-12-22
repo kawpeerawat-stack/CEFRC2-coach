@@ -134,6 +134,11 @@ export function validateItem(item) {
     if (!(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < (q.options || []).length)) p(`${q.id} answer อยู่นอกช่วง`);
     if (new Set(q.options || []).size !== (q.options || []).length) p(`${q.id} ตัวเลือกซ้ำกัน`);
     if (!q.explanation) p(`${q.id} ไม่มีคำอธิบาย`);
+    if (q.tag !== 'tfng' && Array.isArray(q.options) && q.options.length >= 2) {
+      const b = optionBalance(q);
+      if (!b.spreadOk) p(`${q.id} ตัวเลือกยาวไม่ใกล้กัน (${b.lengths.join('/')} ตัวอักษร)`);
+      if (b.standout) p(`${q.id} คำตอบที่ถูกยาวโดดกว่าตัวเลือกอื่น`);
+    }
   });
   if ((item.questions || []).length < 4) p('คำถามน้อยกว่า 4 ข้อ');
   const vs = vocabOf(item);
@@ -149,6 +154,31 @@ export function validateItem(item) {
   });
   if (item.lines) item.lines.forEach((l, i) => { if (!item.speakers?.[l.sp]) p(`บรรทัด ${i + 1} ไม่มีผู้พูด ${l.sp}`); });
   return errs;
+}
+
+/* ───────── ความยาวตัวเลือก (v16) ─────────
+   ข้อสอบจริงตัวเลือกไม่จำเป็นต้องยาวเท่ากันทุกตัว แต่ "ความยาวต้องไม่บอกคำตอบ"
+   ต่อข้อ: ยาวสุด−สั้นสุด ≤ 18 ตัวอักษร หรือ ยาวสุด/สั้นสุด ≤ 1.5 และคำตอบที่ถูกต้องไม่ยาวโดดกว่าตัวลวงตัวยาวสุดเกิน 25%
+   ทั้งคลัง: ข้อที่คำตอบถูกยาวที่สุดเพียงตัวเดียว ≤ 30% และสั้นที่สุดเพียงตัวเดียว ≤ 30% (กันแก้เกินจนกลายเป็นเบาะแสกลับด้าน) */
+export const OPTION_RULES = { maxDiff: 18, maxRatio: 1.5, standout: 1.25, bankLongest: 0.3, bankShortest: 0.3 };
+export function optionBalance(q, rules = OPTION_RULES) {
+  const L = q.options.map((o) => String(o).length);
+  const mx = Math.max(...L); const mn = Math.min(...L);
+  const others = L.filter((_, i) => i !== q.answer);
+  const om = Math.max(...others);
+  const spreadOk = mx - mn <= rules.maxDiff || mx / mn <= rules.maxRatio;
+  const longest = L[q.answer] > om;
+  const shortest = L[q.answer] < Math.min(...others);
+  const standout = longest && L[q.answer] > rules.standout * om;
+  return { ok: spreadOk && !standout, spreadOk, standout, longest, shortest, lengths: L };
+}
+/** สถิติทั้งคลัง (ไม่นับ True/False/Not Given) */
+export function optionBias(items) {
+  const qs = items.flatMap((it) => it.questions.filter((q) => q.tag !== 'tfng'));
+  const st = qs.map((q) => optionBalance(q));
+  const n = qs.length || 1;
+  return { total: qs.length, longest: st.filter((x) => x.longest).length / n, shortest: st.filter((x) => x.shortest).length / n,
+    bad: st.filter((x) => !x.ok).length, byPos: [0, 1, 2, 3].map((i) => qs.filter((q) => q.answer === i).length / n) };
 }
 
 export const MAX_GLOSS_CHARS = 60;
@@ -184,7 +214,7 @@ export function sanitizeGloss(raw, phrase) {
 }
 
 /* สลับลำดับตัวเลือกแบบคงที่ (seed จากรหัสบท+ข้อ) เพื่อไม่ให้คำตอบที่ถูกไปกองอยู่ตำแหน่งเดียว
-   ข้อ True/False/Not Given ไม่สลับ; ใช้กับคลังชุดใหม่เท่านั้น (คลังเดิมมีประวัติคำตอบเป็นเลขตำแหน่ง) */
+   ข้อ True/False/Not Given ไม่สลับ (ลำดับ True / False / Not Given ตายตัวเหมือนข้อสอบจริง) */
 function seeded(str) {
   let h = 2166136261;
   for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
