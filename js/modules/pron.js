@@ -7,6 +7,7 @@ import { logSession } from '../sessions.js';
 import { ai } from '../ai/index.js';
 import { allDrills } from '../drill-api.js';
 import { createSpeaker, RATE_SLOW } from '../tts.js';
+import { stressed, stressLegend } from '../stress-ui.js';
 import {
   analyse, tokenize, sentenceKey, verifyGuide, tipText, englishVoices, ACCENTS, newPronCard, reviewPron, duePron, pronStats,
   PRON_GRADES, MAX_PRON_WORDS, activeSeconds,
@@ -170,7 +171,7 @@ export async function render(root) {
     const chunks2 = guide?.chunks || result.chunks;
     const chunkList = chunks2.map((c, i) => {
       const b = h('button', { type: 'button', class: 'btn pron-chunk', onclick: () => say(c.text) },
-        h('span', { 'aria-hidden': 'true' }, '▶ '), h('span', { lang: 'en', class: 'en' }, c.text));
+        h('span', { 'aria-hidden': 'true' }, '▶ '), stressed(c.text, { accent, class: 'en' }));
       chunkEls.push(b);
       return h('li', {}, b, c.ipa && h('div', { class: 'ipa', lang: 'en' }, c.ipa), c.note && h('div', { class: 'muted' }, c.note));
     });
@@ -179,7 +180,7 @@ export async function render(root) {
       const ipa = guide?.words?.[wd.norm];
       const saved = !!cardOf(wd.norm);
       const play = h('button', { type: 'button', class: 'wchip' + (tips.length ? ' has-tip' : ''), lang: 'en', title: tips.length ? 'จุดควรระวัง: ' + tips.join(' · ') : 'กดฟังคำนี้',
-        onclick: () => say(wd.text) }, wd.text, ipa && h('small', { class: 'ipa' }, ipa.ipa + (ipa.unsure ? ' ?' : '')));
+        onclick: () => say(wd.text) }, stressed(wd.text, { accent }), ipa && h('small', { class: 'ipa' }, ipa.ipa + (ipa.unsure ? ' ?' : '')));
       wordEls.push(play);
       const star = h('button', { type: 'button', class: 'wstar', 'aria-pressed': saved ? 'true' : 'false', 'aria-label': (saved ? 'เอาออกจากคำที่ยาก: ' : 'ติดดาวคำที่ยาก: ') + wd.text, onclick: () => toggleStar(wd) }, saved ? '⭐' : '☆');
       return h('span', { class: 'wunit' }, play, star);
@@ -232,7 +233,7 @@ export async function render(root) {
           btn('▶▶ ทีละกลุ่มคำ', seqChunks), btn('ทีละคำ (ช้า)', seqWords), btn('⏹ หยุด', () => speaker.stop(), 'small')),
         h('h3', {}, 'กลุ่มคำ (กดฟังทีละส่วน)'), h('ul', { class: 'pron-chunks' }, chunkList),
         h('h3', {}, 'ทีละคำ'), h('div', { class: 'wchips', role: 'group', 'aria-label': 'คำในประโยค' }, wordChips),
-        h('p', { class: 'muted' }, 'เส้นประใต้คำ = มีจุดที่คนไทยมักพลาด (วางเมาส์/แตะค้างดูชนิด) · ☆ = ติดดาวเก็บไว้ทบทวน · เสียงคำเดี่ยวจะต่างจากตอนอยู่ในประโยค ให้ใช้ปุ่มกลุ่มคำเป็นหลัก')),
+        stressLegend(), h('p', { class: 'muted' }, 'เส้นประใต้คำ = มีจุดที่คนไทยมักพลาด (วางเมาส์/แตะค้างดูชนิด) · ☆ = ติดดาวเก็บไว้ทบทวน · เสียงคำเดี่ยวจะต่างจากตอนอยู่ในประโยค ให้ใช้ปุ่มกลุ่มคำเป็นหลัก')),
       card('คู่มือออกเสียงของประโยคนี้', guideCard, aiDetails),
       card('จุดที่ควรระวัง (กฎอย่างง่ายจากตัวสะกด)', h('p', { class: 'muted' }, 'เดาจากตัวสะกดเท่านั้น ไม่ได้วิเคราะห์เสียงของคุณครู และอาจเตือนเกินหรือพลาดบางคำ'), tipGroups),
       card('อัดเสียงของฉันเทียบกับต้นแบบ', recCard));

@@ -10,9 +10,9 @@ import { fnById } from './data/frames.js';
 import { pronStats } from './pron-engine.js';
 import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 import { c1Stats } from './c1-engine.js';
-import { lessonStatus } from './lessons-engine.js';
+import { lessonStatus, speakPosition } from './lessons-engine.js';
 import { WRITE_LESSONS } from './data/lessons-write.js';
-import { SPEAK_LESSONS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from './data/lessons-speak.js';
+import { SPEAK_LESSONS, SPEAK_STEPS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from './data/lessons-speak.js';
 import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
@@ -205,8 +205,10 @@ export function buildReport(d) {
     const c1items = real.flatMap((r) => r.check.c1 || []);
     const avgW = talks.length ? Math.round(talks.reduce((a, r) => a + (r.words || 0), 0) / talks.length) : null;
     section('6.11) บทเรียน');
+    const pos = speakPosition(lr, SPEAK_LESSONS, SPEAK_STEPS, opts);
+    L.push(`- ตำแหน่งสายพูด: ${pos.lesson ? `บท ${pos.lesson.no}/${SPEAK_LESSONS.length} ขั้น ${pos.step.no}/${SPEAK_STEPS.length} (${pos.step.th})` : 'ครบทุกบท'} · ผ่านแล้ว ${pos.doneSteps}/${pos.totalSteps} ขั้น · ข้ามไว้ ${pos.per.reduce((a, x) => a + x.steps.filter((s) => s.state === 'skipped').length, 0)} ขั้น`);
     L.push(`- สายเขียน: ผ่านบท ${doneW.join(', ') || '—'} จาก ${WRITE_LESSONS.length} บทที่เปิด · ฝึกแบบซ่อนคลังคำ ${hidden.length} รอบ${hidden.length ? ` (ล่าสุด ${hidden[hidden.length - 1].score}/${hidden[hidden.length - 1].total})` : ''}`);
-    L.push(`- สายพูด: ผ่านบท ${doneS.join(', ') || '—'} จาก ${SPEAK_LESSONS.length} บทที่เปิด · พูด 30 วินาที ${talks.length} ครั้ง เฉลี่ย ${avgW ?? '—'} คำ`);
+    L.push(`- สายพูด: ผ่านบท ${doneS.join(', ') || '—'} จาก ${SPEAK_LESSONS.length} บทที่เปิด · พูดจับเวลา ${talks.length} ครั้ง เฉลี่ย ${avgW ?? '—'} คำ`);
     L.push(`- ตรวจด้วย Claude ${real.length} ครั้ง: ประโยคที่ถูกแก้ ${real.reduce((a, r) => a + (r.check.items || []).length, 0)} · ฉบับ C1 ${c1items.length} ประโยค พูดจากความจำผ่าน ${c1items.filter((i) => i.recallPass).length} · กลวิธี C1 ที่ใช้เอง ${real.reduce((a, r) => a + (r.check.used || []).length, 0)} ครั้ง`);
   }
 

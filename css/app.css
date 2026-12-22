@@ -397,3 +397,53 @@ ol.transcript .row { margin-top: .2rem; gap: .35rem; }
 .c1-hint p { margin: .3rem 0; }
 .review li { margin: .5rem 0; }
 .review input { max-width: 14rem; }
+
+/* v19 พยางค์เน้น + บทพูดทีละขั้น */
+.stx { text-decoration: underline; text-decoration-color: var(--focus); text-decoration-thickness: 3px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.stx-legend { font-size: .92rem; margin: .3rem 0 .6rem; }
+.say-line { font-size: 1.25rem; line-height: 1.9; margin: .3rem 0; }
+.model-text { line-height: 2; }
+.big-word { font-size: 1.2rem; }
+.word-list .listen { display: inline-flex; vertical-align: middle; }
+.stepper { list-style: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; padding: 0; margin: .8rem 0 1rem; }
+.stepper .st { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .45rem .2rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; text-align: center; min-height: 58px; }
+.stepper .st small { font-size: .78rem; line-height: 1.25; color: inherit; }
+.stepper li[data-state="done"] .st { border-color: var(--good); color: var(--good); }
+.stepper li[data-state="locked"] .st { background: var(--lock-bg); color: var(--text-2); }
+.stepper li[data-state="locked"] b { font-size: .8rem; }
+.stepper li[aria-current="step"] .st { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.step-head { margin: 0 0 .8rem; }
+.step-head h2 { margin: 0 0 .2rem; }
+.step-head p { margin: .15rem 0; }
+.pips { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: .4rem 0 .9rem; }
+.pip { font: inherit; min-width: 40px; min-height: 40px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.pip.done { border-color: var(--good); color: var(--good); font-weight: 700; }
+.pip[aria-current="step"] { outline: 3px solid var(--brand); outline-offset: 1px; }
+@media (prefers-color-scheme: dark) { .pip[aria-current="step"] { outline-color: var(--link); } }
+.pager-item .said, .card > .said { background: var(--surface-2); border-radius: 8px; padding: .5rem .7rem; }
+.saybox { margin: .7rem 0; }
+.saybox .live { min-height: 0; margin: .4rem 0 0; }
+.saybox .live:empty { display: none; }
+.saybox input { flex: 1 1 16rem; }
+.syls { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.syl { font-family: Georgia, "Times New Roman", serif; font-size: 1.5rem; min-height: 56px; min-width: 56px; padding: .3rem .9rem; border-radius: 10px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.syl:disabled { cursor: default; opacity: .75; }
+.syl.ok { border-color: var(--good); color: var(--good); opacity: 1; font-weight: 700; }
+.syl.no { border-color: var(--bad); color: var(--bad); opacity: 1; }
+.here { border-left: 5px solid var(--brand); background: var(--surface-2); border-radius: 8px; padding: .7rem .9rem; margin: .4rem 0 .9rem; }
+.here p { margin: 0 0 .4rem; }
+.bar { height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--good); min-width: 2px; }
+.lv h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
+.map { list-style: none; padding: 0; margin: 0; }
+.map li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; padding: .5rem .5rem; border-top: 1px solid var(--border); }
+.map li.now { background: var(--surface-2); border-radius: 8px; }
+.dots6 { display: inline-flex; gap: .3rem; }
+.dots6 { align-items: center; }
+.dots6 i { flex: none; box-sizing: border-box; padding: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); background: transparent; }
+.dots6 i.s-done { background: var(--good); border-color: var(--good); }
+.dots6 i.s-skipped { border-style: dashed; border-color: var(--warn); }
+.map .now .dots6 i.s-current { border-color: var(--link); background: color-mix(in srgb, var(--link) 35%, transparent); }
+/* summary เป็น flex จึงไม่มีลูกศรของเบราว์เซอร์: ใส่เองให้เห็นว่ากดเปิดได้ */
+summary::before { content: '▸'; margin-right: .45rem; color: var(--text-2); }
+details[open] > summary::before { content: '▾'; }

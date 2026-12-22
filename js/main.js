@@ -92,6 +92,7 @@ async function boot() {
   route('/mediation/:id', mediation);
   route('/lessons', lessons);
   route('/lessons/:track/:id', lessons);
+  route('/lessons/:track/:id/:step', lessons);
   route('/short', short);
   route('/short/:mode/:id', short);
   route('/c1s', c1s);

@@ -15,6 +15,8 @@ import { RUBRICS } from '../data/rubrics.js';
 import { asrDiffs } from '../drill-engine.js';
 import { addDrills } from '../drill-api.js';
 import { loadNames } from '../names-api.js';
+import { speakPosition } from '../lessons-engine.js';
+import { SPEAK_LESSONS, SPEAK_STEPS } from '../data/lessons-speak.js';
 
 export const title = 'Speaking Studio';
 const BASE = '/speaking';
@@ -32,6 +34,11 @@ export async function render(root, params) {
   const latest = new Map();
   (await getAll('submissions')).filter((x) => x.module === 'speaking').sort(byCreated).forEach((x) => latest.set(x.taskId, x));
   root.append(h('h1', {}, 'Speaking Studio'), h('p', { class: 'muted' }, 'อัดเสียง → ตรวจแก้ transcript → รับผลประเมิน → พูดซ้ำ (Redo)'));
+  const pos = speakPosition(await getAll('c1log'), SPEAK_LESSONS, SPEAK_STEPS);
+  if (pos.lesson) root.append(card('ไม่รู้จะเริ่มตรงไหน? เรียนทีละขั้นก่อน',
+    h('p', {}, `ตอนนี้อยู่ที่ บทพูดที่ ${pos.lesson.no}/${SPEAK_LESSONS.length} ${pos.lesson.title} · ขั้นที่ ${pos.step.no}/${SPEAK_STEPS.length} ${pos.step.th}`),
+    h('p', { class: 'muted' }, 'หน้านี้เป็นการพูดเต็มรูปแบบพร้อมให้คะแนน เหมาะกับการวัดผลหลังจบแต่ละบท'),
+    link('ไปบทเรียนพูดทีละขั้น →', `#/lessons/s/${pos.lesson.id}/${pos.step.no}`, 'btn primary')));
   for (const level of LEVELS) {
     const list = SPEAKING_TASKS.filter((t) => t.level === level);
     if (!list.length) continue;

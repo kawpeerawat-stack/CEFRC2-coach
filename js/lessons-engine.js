@@ -102,12 +102,59 @@ export function checkTask(text, lesson) {
 export const chunksUsed = (text, chunks) => chunks.filter((c) => c.match.some((m) => hasPhrase(text, m))).map((c) => c.en);
 
 /** หัวข้อที่ผ่านเกณฑ์ของบทพูด (ไม่ขึ้นกับ AI): พูด ≥ minWords คำ และใช้วลีของบท ≥ minChunks วลี */
-export function talksPassed(rows, lesson, { minWords = 40, minChunks = 2 } = {}) {
+export function talksPassed(rows, lesson, opts = {}) {
+  const minWords = lesson.passWords || opts.minWords || 40; const minChunks = opts.minChunks || 2;
   const ok = new Set();
   rows.filter((r) => r.kind === 'lesson' && r.lessonId === lesson.id && r.step === 'talk')
     .forEach((r) => { if ((r.words || 0) >= minWords && (r.chunks || []).length >= minChunks) ok.add(r.prompt); });
   return ok.size;
 }
+
+/* ───────── ขั้นย่อยของบทพูด (v19) ───────── */
+/** จำนวนข้อที่ผ่านของขั้นหนึ่ง: words = คะแนนดีที่สุด · talk = หัวข้อที่ถึงเกณฑ์ · ขั้นอื่น = จำนวนข้อ (item) ที่เคยผ่าน */
+export function stepScore(rows, lesson, step, opts = {}) {
+  if (step.key === 'talk') return talksPassed(rows, lesson, opts);
+  const mine = rows.filter((r) => r.kind === 'lesson' && r.lessonId === lesson.id && r.step === step.key);
+  if (step.key === 'words') return Math.max(0, ...mine.map((r) => r.score || 0));
+  return new Set(mine.filter((r) => r.ok).map((r) => r.item)).size;
+}
+/**
+ * สถานะของทุกขั้นในบท: done ผ่านแล้ว · skipped ข้ามไว้ · current ขั้นที่ควรทำตอนนี้ · locked ยังไม่เปิด
+ * ผ่านขั้นพูดจับเวลาแล้ว = ผ่านทั้งบท (รวมบทที่ผ่านก่อนมีขั้นย่อย)
+ */
+export function stepStates(rows, lesson, steps, opts = {}) {
+  const skipped = new Set(rows.filter((r) => r.kind === 'lesson' && r.lessonId === lesson.id && r.step === 'skip').map((r) => r.of));
+  const last = steps[steps.length - 1];
+  const all = stepScore(rows, lesson, last, opts) >= last.need;
+  let open = true;
+  return steps.map((s, i) => {
+    const score = stepScore(rows, lesson, s, opts);
+    const passed = score >= s.need;
+    let state;
+    if (passed || all) state = 'done';
+    else if (skipped.has(s.key)) state = 'skipped';
+    else { state = open ? 'current' : 'locked'; open = false; }
+    return { ...s, no: i + 1, score: Math.min(score, s.total), state };
+  });
+}
+/** ตำแหน่งปัจจุบันในสายพูด: บทแรกที่ยังไม่ผ่าน และขั้นที่ควรทำต่อ */
+export function speakPosition(rows, lessons, steps, opts = {}) {
+  const per = lessons.map((l) => ({ lesson: l, steps: stepStates(rows, l, steps, opts) }));
+  const doneSteps = per.reduce((a, x) => a + x.steps.filter((s) => s.state === 'done').length, 0);
+  const isDone = (x) => x.steps[x.steps.length - 1].state === 'done';
+  const cur = per.find((x) => !isDone(x)) || null;
+  return { per, doneSteps, totalSteps: lessons.length * steps.length, doneLessons: per.filter(isDone).length,
+    lesson: cur?.lesson || null, step: cur ? cur.steps.find((s) => s.state === 'current') || cur.steps[cur.steps.length - 1] : null };
+}
+/** ขั้น "ประโยคของฉัน": ต้องมีวลีนี้และยาวพอ และไม่ใช่ประโยคตัวอย่างเดิม */
+export function checkOwn(text, chunk, minWords = 5) {
+  const n = wordCount(text);
+  const has = chunksUsed(text, [chunk]).length > 0;
+  const same = tokens(text).join(' ') === tokens(chunk.example).join(' ');
+  return { ok: has && n >= minWords && !same, has, words: n, same };
+}
+/** ขั้น "พูดตาม": ยอมให้ผิด 1 คำ (ประโยค 10 คำขึ้นไป 2 คำ) เพราะเครื่องเองก็ฟังพลาดได้ */
+export const repeatAllowed = (total) => (total >= 10 ? 2 : 1);
 
 /* ───────── สถานะบท ───────── */
 export const WRITE_PASS = 5;   // ฝึกแบบซ่อนคลังคำ ผ่าน ≥ 5 จาก 6 ข้อ

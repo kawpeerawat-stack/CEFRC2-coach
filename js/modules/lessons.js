@@ -15,12 +15,14 @@ import { createSpeaker, RATE_SLOW } from '../tts.js';
 import { createDictation, dictationSupported } from '../dictation.js';
 import { createTalk } from '../talk.js';
 import { WRITE_LESSONS, WRITE_PLAN, findWriteLesson } from '../data/lessons-write.js';
-import { SPEAK_LESSONS, SPEAK_PLAN, findSpeakLesson, SPEAK_SECONDS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from '../data/lessons-speak.js';
+import { SPEAK_LESSONS, SPEAK_STEPS, LEVEL_NOTE, findSpeakLesson, SPEAK_SECONDS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from '../data/lessons-speak.js';
+import { STEP_VIEW, builtAnswer } from '../speak-steps.js';
+import { stressed } from '../stress-ui.js';
 import { SPOKEN_MOVES, findSpoken } from '../data/c1speak.js';
 import { findMove } from '../data/c1moves.js';
 import {
-  checkWrite, checkTask, letterHint, wordCount, usedForm, chunksUsed, talksPassed, lessonStatus, nextLesson, STATUS_TH, WRITE_PASS,
-  sanitizeLessonSpeak, sanitizeLessonWrite,
+  checkWrite, checkTask, letterHint, wordCount, usedForm, chunksUsed, lessonStatus, nextLesson, STATUS_TH, WRITE_PASS,
+  sanitizeLessonSpeak, sanitizeLessonWrite, stepStates, speakPosition,
 } from '../lessons-engine.js';
 
 export const title = 'บทเรียน';
@@ -28,6 +30,8 @@ const BASE = '/lessons';
 const SPEAK_OPTS = { minWords: PASS_WORDS, minChunks: PASS_CHUNKS, needTalks: PASS_TALKS };
 const STATUS_TONE = { new: '', started: 'warn', done: 'good' };
 const loadRows = async () => (await getAll('c1log')).filter((r) => r.kind === 'lesson').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+const secondsOf = (l) => l.seconds || SPEAK_SECONDS;
+const wordsOf = (l) => l.passWords || PASS_WORDS;
 const statusOf = (l, rows, track) => lessonStatus(l, rows, track, SPEAK_OPTS);
 
 let cleanups = [];
@@ -36,7 +40,7 @@ const onLeave = (fn) => cleanups.push(fn);
 export async function render(root, params) {
   cleanups = [];
   if (params.track === 'w' && params.id) await writeLesson(root, findWriteLesson(params.id));
-  else if (params.track === 's' && params.id) await speakLesson(root, findSpeakLesson(params.id));
+  else if (params.track === 's' && params.id) await speakLesson(root, findSpeakLesson(params.id), params.step);
   else if (params.track) root.append(h('h1', {}, 'ไม่พบบทนี้'), link('← บทเรียน', '#' + BASE));
   else await home(root);
   return () => { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; };
@@ -50,7 +54,7 @@ async function voice() {
   onLeave(() => speaker.stop());
   const say = (text, rate) => (speaker.supported ? speaker.say(text, { accent, voiceName, ...(rate ? { rate } : {}) }) : toast('เครื่องนี้ไม่มีเสียงอ่าน'));
   return {
-    say,
+    say, stop: () => speaker.stop(),
     listen: (text, label = '🔊') => h('span', { class: 'row listen' },
       btn(label, () => say(text), 'small', { 'data-listen': '', 'aria-label': `ฟัง: ${text}` }),
       btn('🐢', () => say(text, RATE_SLOW), 'small', { 'data-slow': '', 'aria-label': `ฟังช้า: ${text}` })),
@@ -68,23 +72,40 @@ function lessonList(plan, lessons, rows, track) {
   }));
 }
 
+/** แผนที่สายพูด: อยู่บทไหน ขั้นไหน และทั้งเส้นทาง B1 → C1 */
+function speakMap(pos) {
+  const pct = Math.round((pos.doneSteps / pos.totalSteps) * 100);
+  const STATE = { done: 'ผ่าน', skipped: 'ข้ามไว้', current: 'กำลังทำ', locked: 'ยังไม่เปิด' };
+  const levels = [...new Set(SPEAK_LESSONS.map((l) => l.level))];
+  return card('สายพูด — ตอนนี้คุณครูอยู่ตรงนี้',
+    pos.lesson
+      ? h('div', { class: 'here', 'data-here': `${pos.lesson.id}/${pos.step.no}` },
+        h('p', {}, h('strong', {}, `บทที่ ${pos.lesson.no}/${SPEAK_LESSONS.length} ${pos.lesson.title}`), ' ', badge(pos.lesson.level)),
+        h('p', {}, `ขั้นที่ ${pos.step.no}/${SPEAK_STEPS.length} · ${pos.step.th}`),
+        link(pos.doneSteps ? 'เรียนต่อจากตรงนี้ →' : 'เริ่มขั้นแรก →', `#${BASE}/s/${pos.lesson.id}/${pos.step.no}`, 'btn primary'))
+      : h('div', { class: 'here' }, h('p', {}, h('strong', {}, 'ผ่านครบ 12 บทแล้ว 🎉'))),
+    h('div', { class: 'bar', role: 'img', 'aria-label': `ผ่านแล้ว ${pos.doneSteps} จาก ${pos.totalSteps} ขั้น` }, h('span', { style: `width:${pct}%` })),
+    h('p', { class: 'muted' }, `ผ่านแล้ว ${pos.doneSteps} จาก ${pos.totalSteps} ขั้น · ${pos.doneLessons} จาก ${SPEAK_LESSONS.length} บท · ป้าย B1/B2/C1 คือความยากของบท ไม่ใช่ผลวัดระดับของคุณครู`),
+    levels.map((lv) => h('section', { class: 'lv' }, h('h3', {}, badge(lv), ' ', LEVEL_NOTE[lv]),
+      h('ol', { class: 'map' }, pos.per.filter((x) => x.lesson.level === lv).map(({ lesson: l, steps }) => h('li', { 'data-lesson': l.id, 'data-status': steps[5].state === 'done' ? 'done' : steps.some((x) => x.state === 'done' || x.score > 0) ? 'started' : 'new', class: l === pos.lesson ? 'now' : '' },
+        h('a', { href: `#${BASE}/s/${l.id}` }, `${l.no}. ${l.title}`),
+        h('span', { class: 'dots6', role: 'img', 'aria-label': `ผ่าน ${steps.filter((x) => x.state === 'done').length} จาก ${steps.length} ขั้น` },
+          steps.map((x) => h('i', { class: 's-' + x.state, title: `${x.no} ${x.th}: ${l === pos.lesson || x.state !== 'current' ? STATE[x.state] : 'ยังไม่เริ่ม'}` })))))))));
+}
+
 async function home(root) {
   const rows = await loadRows();
   const nw = nextLesson(WRITE_LESSONS, rows, 'write');
-  const ns = nextLesson(SPEAK_LESSONS, rows, 'speak', SPEAK_OPTS);
   const doneW = WRITE_LESSONS.filter((l) => statusOf(l, rows, 'write') === 'done').length;
-  const doneS = SPEAK_LESSONS.filter((l) => statusOf(l, rows, 'speak') === 'done').length;
+  const pos = speakPosition(rows, SPEAK_LESSONS, SPEAK_STEPS, SPEAK_OPTS);
   add(root,
     h('h1', {}, 'บทเรียน'),
-    notice('', 'ไต่ทีละบท: รับคำและวลีเข้าก่อน แล้วค่อยฝึกใช้ · ตัวอย่างกับข้อฝึกในบทเดียวกันใช้คำชุดเดียวกันเสมอ · ตัวช่วยลดลงทีละขั้นจนเขียน/พูดได้เอง · แนะนำวันละ 1 บทต่อสาย'),
+    notice('', 'ไต่ทีละบท: รับคำและวลีเข้าก่อน แล้วค่อยฝึกใช้ · ตัวอย่างกับข้อฝึกในบทเดียวกันใช้คำชุดเดียวกันเสมอ · ตัวช่วยลดลงทีละขั้นจนเขียน/พูดได้เอง · แนะนำสายพูดวันละ 2–3 ขั้น สายเขียนวันละ 1 บท'),
+    speakMap(pos),
     card('สายเขียน — คำศัพท์ C1 ทีละชุด',
       h('p', { class: 'muted' }, `ผ่านแล้ว ${doneW}/${WRITE_LESSONS.length} บทที่เปิดแล้ว · ข้อฝึกตรวจในเครื่อง ไม่ใช้เครดิต`),
       nw && h('p', {}, link(`เรียนต่อ: บท ${nw.no} ${nw.title}`, `#${BASE}/w/${nw.id}`, 'btn primary')),
-      lessonList(WRITE_PLAN, WRITE_LESSONS, rows, 'write')),
-    card('สายพูด — พูด 30 วินาที แล้วยกระดับเป็น C1',
-      h('p', { class: 'muted' }, `ผ่านแล้ว ${doneS}/${SPEAK_LESSONS.length} บทที่เปิดแล้ว · ผ่านบทเมื่อพูดได้ราว ${PASS_WORDS} คำขึ้นไปและใช้วลีของบท ${PASS_CHUNKS} วลี ใน ${PASS_TALKS} จาก 3 หัวข้อ`),
-      ns && h('p', {}, link(`เรียนต่อ: บท ${ns.no} ${ns.title}`, `#${BASE}/s/${ns.id}`, 'btn primary')),
-      lessonList(SPEAK_PLAN, SPEAK_LESSONS, rows, 'speak')));
+      lessonList(WRITE_PLAN, WRITE_LESSONS, rows, 'write')));
 }
 
 /* ================= บทเขียน ================= */
@@ -259,60 +280,70 @@ async function taskStep(lesson) {
 }
 
 /* ================= บทพูด ================= */
-async function speakLesson(root, lesson) {
+async function speakLesson(root, lesson, stepParam) {
   if (!lesson) { root.append(h('h1', {}, 'ไม่พบบทนี้'), link('← บทเรียน', '#' + BASE)); return; }
-  const v = await voice();
-  const cfg = await loadConfig();
-  const info = await ai.info();
-  const rows = await loadRows();
-  const mine = () => rows.filter((r) => r.lessonId === lesson.id);
-  const next = SPEAK_LESSONS.find((l) => l.no === lesson.no + 1);
-  const progressLine = h('p', { class: 'score', role: 'status' });
-  const passBox = h('div');
+  const [v, cfg, info, rows, names, accent] = await Promise.all([voice(), loadConfig(), ai.info(), loadRows(), loadNames(), getSetting('pronAccent', 'en-GB')]);
+  const states = () => stepStates(rows, lesson, SPEAK_STEPS, SPEAK_OPTS);
+  const first = states();
+  const at = Number(stepParam) >= 1 && Number(stepParam) <= first.length ? Number(stepParam) : (first.find((x) => x.state === 'current') || first[first.length - 1]).no;
+  const step = first[at - 1];
+  const href = (n) => `#${BASE}/s/${lesson.id}/${n}`;
+  const nextL = SPEAK_LESSONS.find((l) => l.no === lesson.no + 1);
+  const t0 = Date.now(); let tried = false;
+
+  const stepper = h('ol', { class: 'stepper', 'aria-label': 'ขั้นของบทนี้' });
+  const progressLine = h('p', { class: 'score', role: 'status', 'data-progress': '' });
+  const passBox = h('div', { 'data-passbox': '' });
+  const MARK = { done: '✓', skipped: '–', locked: '🔒' };
+  const WORD = { done: 'ผ่านแล้ว', skipped: 'ข้ามไว้', locked: 'ยังไม่เปิด', current: 'ทำขั้นนี้' };
   const refresh = () => {
-    const n = talksPassed(mine(), lesson, SPEAK_OPTS);
-    progressLine.textContent = `ผ่านเกณฑ์ ${Math.min(n, 3)}/3 หัวข้อ (ต้อง ${PASS_TALKS}) · เกณฑ์: พูด ≥ ${PASS_WORDS} คำ และใช้วลีของบท ≥ ${PASS_CHUNKS} วลี`;
-    fill(passBox, n >= PASS_TALKS
-      ? notice('good', 'ผ่านบทนี้แล้ว 🎉 ', next ? link(`ไปบทที่ ${next.no}: ${next.title}`, `#${BASE}/s/${next.id}`) : link('กลับหน้าบทเรียน', '#' + BASE))
-      : h('p', { class: 'muted' }, 'พูดให้ผ่านเกณฑ์อีก ' + (PASS_TALKS - n) + ' หัวข้อ'));
+    const st = states(); const me = st[at - 1];
+    fill(stepper, st.map((x) => h('li', { 'data-step': x.key, 'data-state': x.state, 'aria-current': x.no === at ? 'step' : null },
+      x.state === 'locked' && x.no !== at ? h('span', { class: 'st', title: WORD.locked }, h('b', {}, MARK.locked), h('small', {}, x.short))
+        : h('a', { class: 'st', href: href(x.no), title: WORD[x.state] }, h('b', {}, MARK[x.state] || String(x.no)), h('small', {}, x.short)))));
+    progressLine.textContent = `ผ่านแล้ว ${me.score}/${me.total} ${me.unit} (ต้อง ${me.need})`;
+    const ok = me.score >= me.need;
+    const nx = st[at];
+    fill(passBox, ok
+      ? notice('good', h('strong', {}, `ผ่านขั้นที่ ${at} แล้ว 🎉 `), nx ? link(`ไปขั้นที่ ${nx.no}: ${nx.th} →`, href(nx.no), 'btn primary') : nextL ? link(`ไปบทที่ ${nextL.no}: ${nextL.title} →`, `#${BASE}/s/${nextL.id}`, 'btn primary') : link('จบครบทุกบทแล้ว กลับหน้าบทเรียน', '#' + BASE))
+      : nx && me.state === 'current' ? h('details', { class: 'skip' }, h('summary', {}, 'ทำขั้นนี้ไม่ได้ตอนนี้?'),
+        h('p', { class: 'muted' }, 'ข้ามไว้ก่อนแล้วกลับมาทำทีหลังได้ แผนที่จะแสดงว่า "ข้ามไว้" ไม่นับว่าผ่าน'),
+        btn('ข้ามขั้นนี้ไปก่อน', async () => {
+          await put('c1log', { id: uid(), kind: 'lesson', track: 'speak', lessonId: lesson.id, step: 'skip', of: me.key, createdAt: new Date().toISOString() });
+          location.hash = href(at + 1);
+        }, 'small', { 'data-skip': '' })) : null);
   };
-  const moves = SPOKEN_MOVES.filter((m) => lesson.moves.includes(m.id));
   const sendChunk = async (c, b) => {
     const { duplicate } = await addCard({ chunk: c.en.replace(/\s*…\s*/g, ' ').trim(), cue: c.th, example: c.example, level: lesson.level, source: `lesson:${lesson.id}` });
     if (b) { b.disabled = true; b.textContent = duplicate ? 'มีอยู่แล้ว' : 'ส่งแล้ว'; }
-    return !duplicate;
   };
-  const chunkRows = lesson.chunks.map((c) => {
-    const b = btn('ส่งเข้าคลัง', () => sendChunk(c, b), 'small');
-    return { c, b, el: h('li', { 'data-chunk': c.en },
-      h('div', {}, h('strong', { lang: 'en', class: 'en' }, c.en), ' — ', c.th),
-      h('div', {}, h('span', { lang: 'en' }, c.example), ' ', v.listen(c.example)), b) };
+  const ctx = { lesson, rows, v, cfg, names, accent, onSaved: refresh, onLeave, sendChunk, touched: () => { tried = true; }, warmup: reviewSpeak(SPEAK_LESSONS.find((l) => l.no === lesson.no - 1), v) };
+  onLeave(() => {   // ขั้น 1–5 บันทึกเวลาจริงที่ใช้ (ขั้น 6 บันทึกต่อการพูดหนึ่งครั้งอยู่แล้ว)
+    if (tried && step.key !== 'talk') logSession({ minutes: Math.min(20, Math.max(1, Math.round((Date.now() - t0) / 60000))), skill: 'speaking', module: 'lessons', kind: 'loop', note: `บทพูด ${lesson.no} ขั้น ${at}` }).catch(() => {});
   });
-  const allBtn = btn('ส่งทุกวลีเข้าคลัง', async () => {
-    allBtn.disabled = true; let n = 0;
-    for (const r of chunkRows) if (!r.b.disabled && await sendChunk(r.c, r.b)) n += 1;
-    toast(`ส่งเข้าคลัง ${n} วลี`);
-  });
-  const st = statusOf(lesson, rows, 'speak');
+
   add(root,
-    h('p', {}, link('← บทเรียน', '#' + BASE)),
+    h('p', {}, link('← แผนที่บทเรียน', '#' + BASE)),
     h('h1', {}, `บทพูด ${lesson.no}: ${lesson.title}`),
-    h('p', {}, badge(STATUS_TH[st], STATUS_TONE[st]), ' ', badge(lesson.level), ' ', badge(lesson.part), ' ', lesson.goal),
-    info.isMock && notice('warn', 'โหมดจำลอง: พูดและนับเกณฑ์ได้ตามปกติ แต่การแก้และฉบับ C1 ไม่ใช่ของจริง ', link('ไปตั้งค่า AI จริง', '#/settings')),
-    reviewSpeak(SPEAK_LESSONS.find((l) => l.no === lesson.no - 1), v),
-    card('ขั้นที่ 1 · ฟังตัวอย่าง 30 วินาที',
-      h('p', {}, h('small', { class: 'muted' }, 'คำถาม: '), h('span', { lang: 'en' }, lesson.model.q)),
-      h('div', { class: 'row' }, btn('▶ ฟังตัวอย่าง', () => v.say(lesson.model.text), 'primary', { 'data-model': '' }), btn('🐢 ช้า', () => v.say(lesson.model.text, RATE_SLOW))),
-      h('details', {}, h('summary', {}, 'ดูสคริปต์ตัวอย่าง'), h('p', { lang: 'en', class: 'en' }, lesson.model.text),
-        h('p', { class: 'muted' }, `ใช้วลีของบท ${chunksUsed(lesson.model.text, lesson.chunks).length} วลี · ${wordCount(lesson.model.text)} คำ`))),
-    card('ขั้นที่ 2 · วลีของบทนี้ (ฟังแล้วพูดตาม 2 รอบ)',
-      h('p', { class: 'muted' }, 'กด 🔊 ฟังประโยคตัวอย่าง แล้วพูดตามออกเสียง เลียนจังหวะและการเน้นคำ วลีเหล่านี้คือสิ่งที่จะใช้ในขั้นต่อไปและในฉบับ C1'),
-      h('ul', { class: 'list' }, chunkRows.map((r) => r.el)), allBtn),
-    card('ขั้นที่ 3–5 · พูด 30 วินาที → แก้ → พูดฉบับ C1', progressLine,
-      h('p', { class: 'muted' }, 'พูดตอบทีละหัวข้อ ใช้วลีของบทให้ได้ ไม่ต้องกลัวผิด แล้วดูการแก้เป็นบันได ① ถูกต้อง → ② เป็นธรรมชาติ → ③ C1'),
-      ...lesson.prompts.map((q, i) => talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved: refresh }))),
-    card('ขั้นที่ 6 · ทบทวน', passBox,
-      h('p', { class: 'muted' }, 'ประโยค C1 ที่พูดได้จะเข้า ', link('ฝึกพูดจนผ่าน', '#/drill'), ' เพื่อทวนวันต่อ ๆ ไป · ฝึกกลวิธีพูดเพิ่มที่ ', link('ยกระดับคำพูด C1', '#/c1s'))));
+    h('p', { class: 'muted' }, `บทที่ ${lesson.no} จาก ${SPEAK_LESSONS.length} · `, badge(lesson.level), ' ', badge(lesson.part), ' ', lesson.goal),
+    stepper,
+    h('section', { class: 'step-head' }, h('h2', {}, `ขั้นที่ ${at} จาก ${first.length} · ${step.th}`), h('p', {}, 'เกณฑ์ผ่าน: ', step.key === 'talk' ? `พูดต่อเนื่อง ${secondsOf(lesson)} วินาที ได้อย่างน้อย ${wordsOf(lesson)} คำ และใช้วลีของบท ${PASS_CHUNKS} วลี ใน ${PASS_TALKS} จาก 3 หัวข้อ` : step.rule), progressLine));
+  if (step.state === 'locked') {
+    const cur = first.find((x) => x.state === 'current');
+    add(root, notice('', `ขั้นนี้ยังไม่เปิด ทำขั้นที่ ${cur.no} (${cur.th}) ก่อน `, link(`ไปขั้นที่ ${cur.no}`, href(cur.no), 'btn')));
+    refresh(); return;
+  }
+  if (step.key === 'talk') {
+    const moves = SPOKEN_MOVES.filter((m) => lesson.moves.includes(m.id));
+    const mine = builtAnswer(ctx);
+    add(root,
+      info.isMock && notice('warn', 'โหมดจำลอง: พูดและนับเกณฑ์ได้ตามปกติ แต่การแก้และฉบับ C1 ไม่ใช่ของจริง ', link('ไปตั้งค่า AI จริง', '#/settings')),
+      card(null, h('p', { class: 'muted' }, 'ไม่ต้องกลัวผิด พูดให้ต่อเนื่อง แล้วกดตรวจเพื่อดูการแก้เป็นบันได ① ถูกต้อง → ② เป็นธรรมชาติ → ③ C1'),
+        mine && h('details', {}, h('summary', {}, 'ดูคำตอบที่ต่อไว้ในขั้นที่ 5 (หัวข้อ 1)'), h('p', { lang: 'en', class: 'en said' }, mine)),
+        ...lesson.prompts.map((q, i) => talkBlock({ lesson, q, i, v, cfg, moves, rows, names, accent, onSaved: refresh }))),
+      h('p', { class: 'muted' }, 'ประโยค C1 ที่พูดได้ส่งเข้า ', link('ฝึกพูดจนผ่าน', '#/drill'), ' เพื่อทวนวันต่อ ๆ ไป · ฝึกกลวิธีพูดเพิ่มที่ ', link('ยกระดับคำพูด C1', '#/c1s')));
+  } else add(root, STEP_VIEW[step.key](ctx));
+  add(root, passBox);
   refresh();
 }
 
@@ -330,7 +361,8 @@ function reviewSpeak(prev, v) {
 }
 
 /** หนึ่งหัวข้อ: พูด 30 วินาที → ยืนยันข้อความ → ตรวจและยกระดับ */
-function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
+function talkBlock({ lesson, q, i, v, cfg, moves, rows, names, accent, onSaved }) {
+  const secs = secondsOf(lesson); const need = wordsOf(lesson);
   const box = h('div', { class: 'talk', 'data-talk': String(i) });
   const clock = h('span', { class: 'clock', 'aria-live': 'off' });
   const live = h('p', { class: 'live muted', lang: 'en' });
@@ -339,12 +371,12 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
   const last = prev[prev.length - 1];
   let talk = null;
 
-  const fmt = (s) => `0:${String(s).padStart(2, '0')}`;
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const idle = () => fill(stage,
-    h('div', { class: 'row' }, btn(`🎙️ เริ่มพูด ${SPEAK_SECONDS} วินาที`, startTalk, 'primary', { 'data-start': '' }),
+    h('div', { class: 'row' }, btn(`🎙️ เริ่มพูด ${secs} วินาที`, startTalk, 'primary', { 'data-start': '' }),
       !dictationSupported() && h('small', { class: 'muted' }, 'เครื่องนี้ถอดเสียงไม่ได้: พูดออกเสียงจริง แล้วพิมพ์สิ่งที่พูดในขั้นถัดไป')));
   function startTalk() {
-    talk = createTalk({ lang: cfg.speechLang || 'en-GB', seconds: SPEAK_SECONDS,
+    talk = createTalk({ lang: cfg.speechLang || 'en-GB', seconds: secs,
       onTick: (l) => { clock.textContent = fmt(l); },
       onLive: (fin, interim) => { live.textContent = `${fin} ${interim}`.trim(); },
       onEnd: review });
@@ -367,7 +399,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
           const t = ta.value.trim();
           if (wordCount(t) < 5) { toast('ข้อความสั้นเกินไป'); return; }
           const row = { id: uid(), kind: 'lesson', track: 'speak', lessonId: lesson.id, step: 'talk', prompt: q, text: t, asr: text || undefined,
-            words: wordCount(t), chunks: chunksUsed(t, lesson.chunks), seconds: seconds || SPEAK_SECONDS, createdAt: new Date().toISOString() };
+            words: wordCount(t), chunks: chunksUsed(t, lesson.chunks), seconds: seconds || secs, createdAt: new Date().toISOString() };
           await put('c1log', row);
           rows.push(row);
           await logSession({ minutes: 2, skill: 'speaking', module: 'lessons', kind: 'loop', note: `บทพูด ${lesson.no}` });
@@ -377,7 +409,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
         btn('พูดใหม่', idle)));
   }
   function showSaved(row) {
-    const passed = row.words >= PASS_WORDS && row.chunks.length >= PASS_CHUNKS;
+    const passed = row.words >= need && row.chunks.length >= PASS_CHUNKS;
     const go = btn('ตรวจและยกระดับ (AI)', async () => {
       go.disabled = true; go.textContent = 'กำลังตรวจ…';
       try {
@@ -390,7 +422,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
     }, 'primary', { 'data-ai': '' });
     const ladder = h('div');
     fill(stage,
-      h('p', {}, passed ? badge('ผ่านเกณฑ์', 'good') : badge('ยังไม่ถึงเกณฑ์'), ` ${row.words} คำ · วลีของบท ${row.chunks.length}`, !passed ? h('small', { class: 'muted' }, ` (ต้อง ≥ ${PASS_WORDS} คำ และ ≥ ${PASS_CHUNKS} วลี)`) : ''),
+      h('p', {}, passed ? badge('ผ่านเกณฑ์', 'good') : badge('ยังไม่ถึงเกณฑ์'), ` ${row.words} คำ · วลีของบท ${row.chunks.length}`, !passed ? h('small', { class: 'muted' }, ` (ต้อง ≥ ${need} คำ และ ≥ ${PASS_CHUNKS} วลี)`) : ''),
       h('p', { lang: 'en', class: 'en said' }, row.text),
       row.check ? null : go, ladder,
       h('div', { class: 'row' }, btn('พูดหัวข้อนี้อีกครั้ง', idle, 'small')));
@@ -405,7 +437,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
       c.items.length ? h('ol', { class: 'fixes' }, c.items.map((it) => h('li', {},
         h('div', {}, h('del', { lang: 'en' }, it.original)),
         h('div', {}, '✓ ', h('span', { lang: 'en' }, it.correct), ' ', v.listen(it.correct)),
-        h('div', {}, '💬 ', h('strong', { lang: 'en' }, it.natural), ' ', v.listen(it.natural)),
+        h('div', {}, '💬 ', h('strong', {}, stressed(it.natural, { accent, names })), ' ', v.listen(it.natural)),
         it.thai && h('div', { class: 'muted' }, it.thai))))
         : h('p', {}, badge('ไม่พบประโยคที่ผิด', 'good')),
       h('h4', {}, '③ ฉบับ C1'),
@@ -415,7 +447,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
     return steps;
   }
   function c1Item(row, it, k) {
-    const textEl = h('p', { class: 'c1-text' }, h('ins', { lang: 'en' }, it.c1), ' ', v.listen(it.c1));
+    const textEl = h('p', { class: 'c1-text' }, h('ins', {}, stressed(it.c1, { accent, names })), ' ', v.listen(it.c1));
     const res = h('div', { role: 'status' });
     const recallBox = h('div');
     const drillBtn = btn('ส่งเข้าฝึกพูดจนผ่าน', async () => {
@@ -434,7 +466,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
       }, 'primary small', { 'data-recall-mic': '' }) : null;
       const cmp = btn('เทียบ', async () => {
         dict?.stop();
-        const sc = scoreAttempt(it.c1, ta.value, { mode: 'speak', names: await loadNames() });
+        const sc = scoreAttempt(it.c1, ta.value, { mode: 'speak', names });
         it.recallTries = (it.recallTries || 0) + 1;
         it.recallBest = Math.max(it.recallBest || 0, sc.accuracy);
         it.recallPass = !!(it.recallPass || sc.pass);

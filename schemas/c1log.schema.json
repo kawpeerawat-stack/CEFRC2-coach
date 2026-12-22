@@ -188,9 +188,15 @@
         "guided",
         "hidden",
         "task",
-        "talk"
+        "talk",
+        "words",
+        "repeat",
+        "own",
+        "short",
+        "build",
+        "skip"
       ],
-      "description": "lesson: ขั้นของบท"
+      "description": "lesson: ขั้นของบท (words…build = ขั้นย่อย 1–5 ของบทพูด, skip = ข้ามขั้น of ไว้)"
     },
     "score": {
       "type": "integer",
@@ -220,6 +226,21 @@
     "check": {
       "type": "object",
       "description": "lesson talk: { items[{original,correct,natural,thai}], c1[{original,c1,moves,cue,thai,recallTries?,recallBest?,recallPass?}], used[{move,quote}], summary, dropped, isMock } · lesson task: { used, errors, better, overall, isMock }"
+    },
+    "item": {
+      "type": "integer",
+      "description": "lesson repeat/own/short/build: ข้อที่ผ่าน (เริ่ม 0)"
+    },
+    "tries": {
+      "type": "integer"
+    },
+    "typed": {
+      "type": "boolean",
+      "description": "พิมพ์แทนการพูด"
+    },
+    "of": {
+      "type": "string",
+      "description": "lesson skip: ขั้นที่ข้าม"
     }
   }
 }

@@ -8,6 +8,7 @@ import { logSession } from '../sessions.js';
 import { allDrills, saveDrill, removeDrill, addDrills } from '../drill-api.js';
 import { scoreAttempt, isNoisy, missesOf, applyAttempt, drillStats, topConfusions, statusOf, STATUS_TH, NEED_STREAK, INTERVALS, firstWords, isDue, tokenize, nameCandidates, nameWords } from '../drill-engine.js';
 import { loadNames, addNames, removeName } from '../names-api.js';
+import { stressed, stressLegend } from '../stress-ui.js';
 
 export const title = 'ฝึกพูดจนผ่าน';
 
@@ -20,6 +21,7 @@ export async function render(root, params = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const synth = window.speechSynthesis;
   let drills = await allDrills();
+  const accent = await getSetting('pronAccent', 'en-GB');
   let names = await loadNames();   // ชื่อเฉพาะไทยที่คุณครูเพิ่มเอง (จังหวัด ฯลฯ มีในแอปแล้ว)
   let mode = (await getSetting('drillMode', SR ? 'speak' : 'type')) === 'type' || !SR ? 'type' : 'speak';
   let session = null;
@@ -175,12 +177,12 @@ export async function render(root, params = {}) {
     const words = tokenize(d.text).length;
     const posNow = session.total - session.queue.length + 1;
 
-    const target = h('blockquote', { lang: 'en', class: 'native', hidden }, d.text);
+    const target = h('blockquote', { lang: 'en', class: 'native', hidden }, stressed(d.text, { accent, names }));
     const hint = h('div', { hidden: !hidden },
       d.cue && h('p', {}, h('strong', {}, 'ความหมาย/สถานการณ์: '), d.cue),
       d.original && h('p', { class: 'muted' }, 'เดิมคุณครูพูดว่า: ', h('span', { lang: 'en' }, d.original)),
       h('p', { class: 'muted' }, `ขึ้นต้นด้วย “${firstWords(d.text)} …” · ${words} คำ`));
-    const watch = h('ul', { hidden }, (d.watch || []).filter((w) => !nameWords(d.text, names).has(String(w.word).toLowerCase())).map((w) => h('li', {}, '🔈 ระวังเสียง ', h('strong', { lang: 'en' }, w.word), w.tip ? ' — ' + w.tip : '')));
+    const watch = h('ul', { hidden }, (d.watch || []).filter((w) => !nameWords(d.text, names).has(String(w.word).toLowerCase())).map((w) => h('li', {}, '🔈 ระวังเสียง ', h('strong', {}, stressed(w.word, { accent })), w.tip ? ' — ' + w.tip : '')));
     const peekBtn = hidden && btn('👁 ดูประโยค (ครั้งนี้ไม่นับ)', () => { peeked = true; target.hidden = false; watch.hidden = false; peekBtn.remove(); }, 'small', { id: 'dr-peek' });
     const out = h('div', { 'aria-live': 'polite' });
     const live = h('div', { class: 'muted', lang: 'en', id: 'dr-live' });
@@ -220,8 +222,8 @@ export async function render(root, params = {}) {
       const advanced = after.stage > before.stage;
       const noisy = isNoisy(sc);
       const issues = noisy ? [] : [
-        ...sc.pairs.map((p) => h('li', {}, h('span', { class: 'chip bad', lang: 'en' }, p.target), m === 'speak' ? ' ระบบได้ยินเป็น ' : ' คุณครูพิมพ์เป็น ', h('strong', { lang: 'en' }, p.heard))),
-        ...sc.missed.map((w) => h('li', {}, h('span', { class: 'chip bad', lang: 'en' }, w), ' ตกหล่น/ไม่ได้ยิน')),
+        ...sc.pairs.map((p) => h('li', {}, h('span', { class: 'chip bad', lang: 'en' }, stressed(p.target, { accent })), m === 'speak' ? ' ระบบได้ยินเป็น ' : ' คุณครูพิมพ์เป็น ', h('strong', { lang: 'en' }, p.heard))),
+        ...sc.missed.map((w) => h('li', {}, h('span', { class: 'chip bad', lang: 'en' }, stressed(w, { accent })), ' ตกหล่น/ไม่ได้ยิน')),
         ...sc.extra.map((w) => h('li', {}, h('span', { class: 'chip', lang: 'en' }, w), ' เป็นคำเกิน')),
       ];
       const candidates = m === 'speak' ? nameCandidates(before.text, sc) : [];
@@ -292,7 +294,7 @@ export async function render(root, params = {}) {
 
     fill(stage, card(`ข้อ ${Math.min(posNow, session.total)} / ${session.total}`,
       h('div', { class: 'row' }, badge(STATUS_TH[statusOf(d)]), dots(d), h('span', { class: 'muted' }, hidden ? 'ครั้งนี้พูด/พิมพ์จากความจำ' : (d.stage === 0 ? 'ครั้งแรก: ดูประโยคแล้วพูด/พิมพ์ตามได้' : ''))),
-      hint, target, watch,
+      hint, target, !hidden && stressLegend(), watch,
       h('div', { class: 'row' },
         btn('🔊 ฟังตัวอย่าง', () => say(d.text, 1), 'small', { id: 'dr-listen' }),
         btn('🐢 ฟังช้า', () => say(d.text, 0.6), 'small'),
