@@ -7,10 +7,11 @@ import { logSession } from './sessions.js';
 const TAGS = { detail: 'รายละเอียด', inference: 'อนุมาน', purpose: 'จุดประสงค์', tone: 'น้ำเสียง', vocab: 'คำศัพท์', main: 'ใจความหลัก', tfng: 'True / False / Not Given', reference: 'คำอ้างอิง' };
 
 /**
- * @param opts { item, module, skill, stimulus: Node (บทอ่านหรือเครื่องเล่นเสียง), afterSubmit?: Node, onSubmit?: ({score,total}) => void }
+ * @param opts { item, module, skill, stimulus: Node (บทอ่านหรือเครื่องเล่นเสียง), afterSubmit?: Node, onSubmit?: ({score,total}) => void,
+ *               split?: boolean — จอกว้าง: บทอ่านซ้าย คำถามขวา เลื่อนแยกกัน (แบบสอบ IELTS บนคอมพิวเตอร์) }
  * @returns cleanup function
  */
-export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, onSubmit }) {
+export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, onSubmit, split = false }) {
   const timer = createTimer({ mode: 'down', seconds: item.minutes * 60, onEnd: () => toast('หมดเวลาแล้ว ส่งคำตอบได้เลย') });
   const result = h('div', { role: 'status' });
   const stage = h('div');
@@ -53,11 +54,20 @@ export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, o
       result.scrollIntoView({ block: 'nearest' });
     }, 'primary');
 
-    stage.replaceChildren(
-      card(null, h('div', { class: 'row' }, h('strong', {}, 'เวลาที่เหลือ'), timer.el)),
-      stimulus,
-      card('คำถาม', groups.map((g) => g.fs), submit),
-      result);
+    const timerCard = card(null, h('div', { class: 'row' }, h('strong', {}, 'เวลาที่เหลือ'), timer.el));
+    const questions = card('คำถาม', groups.map((g) => g.fs), submit);
+    // จอกว้าง (≥ 1000px ตอนกดเริ่ม): เวลาอยู่หัวฝั่งคำถาม (ติดด้านบนเสมอ) แล้วเลื่อนหน้าให้กรอบทั้งสองเต็มจอ
+    // จอแคบ: เรียงตามเดิม เวลา → บทอ่าน → คำถาม
+    if (split && globalThis.matchMedia?.('(min-width: 1000px)').matches) {
+      timerCard.classList.add('quiz-timer');
+      const wrap = h('div', { class: 'quiz-split' },
+        h('div', { class: 'quiz-pane quiz-stim', tabindex: '0', 'aria-label': 'บทอ่าน (เลื่อนแยกจากคำถาม)' }, stimulus),
+        h('div', { class: 'quiz-pane quiz-qs', tabindex: '0', 'aria-label': 'คำถาม (เลื่อนแยกจากบทอ่าน)' }, timerCard, questions));
+      stage.replaceChildren(wrap, result);
+      requestAnimationFrame(() => window.scrollTo({ top: Math.max(0, wrap.getBoundingClientRect().top + window.scrollY - 58) }));
+    } else {
+      stage.replaceChildren(timerCard, stimulus, questions, result);
+    }
   }, 'primary');
 
   stage.append(card(null,

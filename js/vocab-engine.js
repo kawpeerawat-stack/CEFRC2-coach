@@ -120,6 +120,11 @@ export function lineSequence(item, voiceMap, rate = 1) {
   return [];
 }
 
+/** v16: ความยาวบทอ่านและจำนวนข้อตามระดับ — ไต่ขึ้นจนเท่าข้อสอบจริง (IELTS Academic บทละราว 700–900 คำ) */
+export const READING_TARGETS = { B1: { min: 400, max: 520, q: 8, vocab: 12 }, B2: { min: 600, max: 780, q: 10, vocab: 15 },
+  C1: { min: 780, max: 950, q: 12, vocab: 17 }, C2: { min: 880, max: 1050, q: 13, vocab: 18 } };
+export const wordCount = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
+
 /** ตรวจความถูกต้องของคลัง: คืนรายการปัญหา (ว่าง = ผ่าน) */
 export function validateItem(item) {
   const errs = [];
@@ -153,6 +158,13 @@ export function validateItem(item) {
     seen.add(k);
   });
   if (item.lines) item.lines.forEach((l, i) => { if (!item.speakers?.[l.sp]) p(`บรรทัด ${i + 1} ไม่มีผู้พูด ${l.sp}`); });
+  paragraphRefErrors(item).forEach((e) => errs.push(e));
+  if (item.passage && READING_TARGETS[item.level]) {
+    const T = READING_TARGETS[item.level]; const w = wordCount(item.passage.join(' '));
+    if (w < T.min || w > T.max) p(`ความยาว ${w} คำ (ระดับ ${item.level} ควร ${T.min}–${T.max})`);
+    if (item.questions.length < T.q) p(`คำถาม ${item.questions.length} ข้อ (ระดับ ${item.level} ควร ≥ ${T.q})`);
+    if ((item.vocab || []).length < T.vocab) p(`คำศัพท์ ${item.vocab.length} คำ (ระดับ ${item.level} ควร ≥ ${T.vocab})`);
+  }
   return errs;
 }
 
@@ -179,6 +191,33 @@ export function optionBias(items) {
   const n = qs.length || 1;
   return { total: qs.length, longest: st.filter((x) => x.longest).length / n, shortest: st.filter((x) => x.shortest).length / n,
     bad: st.filter((x) => !x.ok).length, byPos: [0, 1, 2, 3].map((i) => qs.filter((q) => q.answer === i).length / n) };
+}
+
+/** ตรวจการอ้างย่อหน้า (v16): คำถาม "paragraph N" / "first/final/last paragraph" ที่ยกคำในเครื่องหมายคำพูด
+ *  และคำอธิบาย "ย่อหน้า N: "…"" ต้องชี้ไปย่อหน้าที่มีข้อความนั้นจริง — กันเลขย่อหน้าเพี้ยนเมื่อแทรกย่อหน้าใหม่ */
+const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+export function paragraphRefErrors(item) {
+  const P = item.passage; if (!P) return [];
+  const errs = [];
+  const norm2 = (t) => norm(t).toLowerCase().replace(/\s+/g, ' ');
+  const has = (n, quote) => {
+    const para = norm2(P[n - 1] || '');
+    return norm2(quote).split(/\s*(?:\.\.\.|…)\s*/).filter((x) => x.length > 2).every((part) => para.includes(part));
+  };
+  const idx = (txt) => {
+    let m = txt.match(/paragraph (\d+)/i); if (m) return Number(m[1]);
+    m = txt.match(/\b(first|second|third|fourth|fifth) paragraph/i); if (m) return ORD[m[1].toLowerCase()];
+    if (/\b(final|last) paragraph/i.test(txt)) return P.length;
+    return null;
+  };
+  item.questions.forEach((q) => {
+    const stem = String(q.stem || ''); const n = idx(stem); const quote = (stem.match(/"([^"]+)"/) || [])[1];
+    if (n && quote && !has(n, quote)) errs.push(`${item.id}/${q.id}: "${quote}" ไม่อยู่ในย่อหน้า ${n}`);
+    const m = String(q.explanation || '').match(/ย่อหน้า (\d+)[^"]*"([^"]+)"/);
+    if (m && !has(Number(m[1]), m[2])) errs.push(`${item.id}/${q.id}: คำอธิบายอ้างย่อหน้า ${m[1]} แต่ไม่พบ "${m[2]}"`);
+    if (/ย่อหน้าสุดท้าย[^"]*"([^"]+)"/.test(q.explanation || '')) { const qq = q.explanation.match(/ย่อหน้าสุดท้าย[^"]*"([^"]+)"/)[1]; if (!has(P.length, qq)) errs.push(`${item.id}/${q.id}: ไม่พบ "${qq}" ในย่อหน้าสุดท้าย`); }
+  });
+  return errs;
 }
 
 export const MAX_GLOSS_CHARS = 60;

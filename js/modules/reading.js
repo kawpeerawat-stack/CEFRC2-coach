@@ -20,7 +20,7 @@ export async function itemList(items, base, module) {
     const passed = last && last.total && last.score / last.total >= PASS;
     return h('li', {}, h('a', { class: 'item-link', href: `#${base}/${it.id}` },
       h('strong', { lang: 'en' }, it.title), ' ', passed && badge('ผ่านแล้ว', 'good'), h('br'),
-      h('small', { class: 'muted' }, `ระดับ ${it.level}${it.topic ? ' · ' + (TOPICS[it.topic] || it.topic) : ''} · ${it.questions.length} ข้อ · ${it.minutes} นาที${it.vocab ? ` · คำศัพท์ ${it.vocab.length} คำ` : ''}`),
+      h('small', { class: 'muted' }, `ระดับ ${it.level}${it.topic ? ' · ' + (TOPICS[it.topic] || it.topic) : ''}${it.passage ? ` · ${it.passage.join(' ').trim().split(/\s+/).length} คำ` : ''} · ${it.questions.length} ข้อ · ${it.minutes} นาที${it.vocab ? ` · คำศัพท์ ${it.vocab.length} คำ` : ''}`),
       it.situation && h('div', {}, h('small', {}, it.situation)),
       last && h('div', {}, h('small', {}, `ล่าสุด: ${last.score}/${last.total}`))));
   }));
@@ -55,14 +55,15 @@ export async function render(root, params) {
     if (!item) { root.append(h('h1', {}, 'ไม่พบบทอ่านนี้'), h('a', { href: '#' + BASE }, 'กลับ')); return undefined; }
     add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการบทอ่าน')), h('h1', { lang: 'en' }, item.title));
     const body = h('div', { class: 'passage', lang: 'en' }, item.passage.map((p) => h('p', {}, p)));
-    const passage = card('บทอ่าน', body);
+    const words = item.passage.join(' ').trim().split(/\s+/).length;
+    const passage = card(`บทอ่าน · ${words} คำ`, body);
     const speaker = createSpeaker();
     const accent = await getSetting('pronAccent', 'en-GB');
     const voiceOpts = { accent, voiceName: (await getSetting('pronVoices', {}))[accent] || '' };
     const after = h('div', {}, vocabCard(item, { source: `reading:${item.id}`, speaker, voiceOpts }), phrasesCard(item));
     // หลังส่งคำตอบ: ไฮไลต์คำศัพท์ในบทอ่าน (แตะคำเพื่อดูความหมาย)
     const onSubmit = () => { const seen = new Set(); if (item.vocab?.length) body.replaceChildren(...item.passage.map((p) => highlighted(p, item.vocab, 'p', seen))); };
-    const off = renderQuiz(root, { item, module: 'reading', skill: 'reading', stimulus: passage, afterSubmit: after, onSubmit });
+    const off = renderQuiz(root, { item, module: 'reading', skill: 'reading', stimulus: passage, afterSubmit: after, onSubmit, split: true });
     return () => { speaker.stop(); off(); };
   }
 
@@ -85,7 +86,7 @@ export async function render(root, params) {
 
   add(root,
     h('h1', {}, 'Reading Lab'),
-    h('p', { class: 'muted' }, 'อ่านแบบจับเวลา ตรวจเฉลยในเครื่อง (ไม่ใช้ AI ไม่ใช้เครดิต) เรียงจากระดับง่ายไปยาก'),
+    h('p', { class: 'muted' }, 'อ่านแบบจับเวลา ตรวจเฉลยในเครื่อง (ไม่ใช้ AI ไม่ใช้เครดิต) เรียงจากระดับง่ายไปยาก · ความยาวไต่ตามระดับ: B1 ราว 400–450 คำ, B2 ราว 600–700 คำ, C1–C2 ราว 800–900 คำ (เท่าบทหนึ่งของ IELTS Academic) · จอกว้างจะแบ่งบทอ่านกับคำถามเป็นสองฝั่ง'),
     card('ขั้นถัดไปที่แนะนำ',
       next
         ? h('div', {}, h('p', {}, h('a', { class: 'btn primary', href: `#${BASE}/${next.id}` }, `${next.title} (${next.level})`)),

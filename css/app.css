@@ -362,3 +362,13 @@ ol.transcript { padding-left: 1.4rem; }
 ol.transcript li { margin: 0 0 .7rem; line-height: 1.6; }
 ol.transcript .row { margin-top: .2rem; gap: .35rem; }
 .passage p mark.vmark { line-height: 1.7; }
+
+/* v16 บทอ่านยาว: จอกว้างแบ่งสองฝั่ง บทอ่านซ้าย คำถามขวา เลื่อนแยกกัน (แบบสอบ IELTS บนคอมพิวเตอร์) */
+@media (min-width: 1000px) {
+  main:has(.quiz-split) { max-width: 1320px; }
+  .quiz-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .quiz-pane { height: calc(100vh - 74px); overflow: auto; border-radius: 10px; }
+  .quiz-pane > .card { margin-bottom: 0; }
+  .quiz-qs > .quiz-timer { position: sticky; top: 0; z-index: 2; margin-bottom: .6rem; }
+  .quiz-pane:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+}
