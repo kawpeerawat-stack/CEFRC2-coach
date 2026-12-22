@@ -6,7 +6,8 @@ import { getSetting, setSetting } from '../db.js';
 import { todayISO, fmtDate } from '../dates.js';
 import { logSession } from '../sessions.js';
 import { allDrills, saveDrill, removeDrill, addDrills } from '../drill-api.js';
-import { scoreAttempt, isNoisy, missesOf, applyAttempt, drillStats, topConfusions, statusOf, STATUS_TH, NEED_STREAK, INTERVALS, firstWords, isDue, tokenize } from '../drill-engine.js';
+import { scoreAttempt, isNoisy, missesOf, applyAttempt, drillStats, topConfusions, statusOf, STATUS_TH, NEED_STREAK, INTERVALS, firstWords, isDue, tokenize, nameCandidates, nameWords } from '../drill-engine.js';
+import { loadNames, addNames, removeName } from '../names-api.js';
 
 export const title = 'ฝึกพูดจนผ่าน';
 
@@ -19,6 +20,7 @@ export async function render(root, params = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const synth = window.speechSynthesis;
   let drills = await allDrills();
+  let names = await loadNames();   // ชื่อเฉพาะไทยที่คุณครูเพิ่มเอง (จังหวัด ฯลฯ มีในแอปแล้ว)
   let mode = (await getSetting('drillMode', SR ? 'speak' : 'type')) === 'type' || !SR ? 'type' : 'speak';
   let session = null;
   let active = null;          // { stop() } การฟังที่กำลังทำอยู่
@@ -44,9 +46,9 @@ export async function render(root, params = {}) {
     stopAll();
     home.hidden = false; stage.hidden = true;
     const today = todayISO();
-    const st = drillStats(drills, today);
+    const st = drillStats(drills, today, names);
     const due = drills.filter((d) => isDue(d, today)).sort((a, b) => a.stage - b.stage || a.due.localeCompare(b.due));
-    const conf = topConfusions(drills);
+    const conf = topConfusions(drills, 8, names);
 
     const modeSpeak = h('input', { type: 'radio', name: 'dr-mode', checked: mode === 'speak', disabled: !SR });
     const modeType = h('input', { type: 'radio', name: 'dr-mode', checked: mode === 'type' });
@@ -55,6 +57,18 @@ export async function render(root, params = {}) {
     modeType.addEventListener('change', () => setMode('type'));
 
     const lines = h('textarea', { lang: 'en', spellcheck: 'false', style: 'min-height:6rem', placeholder: 'พิมพ์ประโยคที่ถูกต้องที่อยากฝึก (หนึ่งประโยคต่อหนึ่งบรรทัด)' });
+
+    const nameBox = h('input', { type: 'text', lang: 'en', id: 'dr-name', autocomplete: 'off', spellcheck: 'false', placeholder: 'เช่น Somsri, Ban Nong Waeng', 'aria-label': 'ชื่อเฉพาะไทยที่จะเพิ่ม' });
+    const nameCard = card('ชื่อเฉพาะไทย (ไม่หักคะแนน)',
+      h('p', { class: 'muted' }, 'ชื่อไทยออกเสียงแบบไทยได้เลย ระบบจะไม่นับว่าผิดแม้เครื่องถอดเป็นคำอื่น แอปรู้จักชื่อจังหวัด เทศกาล และชื่อโรงเรียนหลายแบบอยู่แล้ว เพิ่มชื่อคน/โรงเรียน/หมู่บ้านอื่นได้ที่นี่ (คั่นด้วยจุลภาค) ในประโยคฝึกต้องเขียนขึ้นต้นด้วยตัวพิมพ์ใหญ่'),
+      h('div', { class: 'row' }, nameBox, btn('เพิ่มชื่อ', async () => {
+        const n0 = names.length;
+        names = await addNames(nameBox.value.split(/[,\n]/));
+        toast(names.length > n0 ? `เพิ่ม ${names.length - n0} ชื่อ` : 'ไม่มีชื่อใหม่ให้เพิ่ม');
+        drawHome();
+      }, 'small', { id: 'dr-name-add' })),
+      names.length > 0 && h('ul', { class: 'chips', id: 'dr-names' }, names.map((n) => h('li', {}, h('span', { class: 'chip', lang: 'en' }, n), ' ',
+        btn('ลบ', async () => { names = await removeName(n); drawHome(); }, 'small', { 'aria-label': `ลบชื่อ ${n}` })))));
 
     fill(home,
       h('h1', {}, 'ฝึกพูด/พิมพ์ตามจนผ่าน'),
@@ -93,6 +107,7 @@ export async function render(root, params = {}) {
           toast(`เพิ่ม ${r.added} · ซ้ำ ${r.duplicate} · ข้าม ${r.rejected} (สั้นหรือยาวเกินไป)`);
           drawHome();
         }, 'small')),
+      nameCard,
       drills.length > 0 && card(`ประโยคทั้งหมด (${drills.length})`,
         h('ul', { class: 'list' }, [...drills].sort((a, b) => a.due.localeCompare(b.due)).map((d) => {
           const s = statusOf(d);
@@ -137,7 +152,7 @@ export async function render(root, params = {}) {
     stopAll();
     await logIt();
     const s = session; session = null;
-    const st = drillStats(drills, todayISO());
+    const st = drillStats(drills, todayISO(), names);
     fill(stage, card('จบรอบนี้',
       s && s.attempts > 0
         ? h('p', {}, `ฝึก ${s.attempts} ครั้ง ผ่าน ${s.passes} ครั้ง · ประโยคที่ผ่านขั้นในรอบนี้ ${s.graduated} ประโยค`)
@@ -165,18 +180,25 @@ export async function render(root, params = {}) {
       d.cue && h('p', {}, h('strong', {}, 'ความหมาย/สถานการณ์: '), d.cue),
       d.original && h('p', { class: 'muted' }, 'เดิมคุณครูพูดว่า: ', h('span', { lang: 'en' }, d.original)),
       h('p', { class: 'muted' }, `ขึ้นต้นด้วย “${firstWords(d.text)} …” · ${words} คำ`));
-    const watch = h('ul', { hidden }, (d.watch || []).map((w) => h('li', {}, '🔈 ระวังเสียง ', h('strong', { lang: 'en' }, w.word), w.tip ? ' — ' + w.tip : '')));
+    const watch = h('ul', { hidden }, (d.watch || []).filter((w) => !nameWords(d.text, names).has(String(w.word).toLowerCase())).map((w) => h('li', {}, '🔈 ระวังเสียง ', h('strong', { lang: 'en' }, w.word), w.tip ? ' — ' + w.tip : '')));
     const peekBtn = hidden && btn('👁 ดูประโยค (ครั้งนี้ไม่นับ)', () => { peeked = true; target.hidden = false; watch.hidden = false; peekBtn.remove(); }, 'small', { id: 'dr-peek' });
     const out = h('div', { 'aria-live': 'polite' });
     const live = h('div', { class: 'muted', lang: 'en', id: 'dr-live' });
     const controls = h('div', { class: 'row' });
 
-    const evaluate = async (heard) => {
+    let last = null;      // ผลครั้งล่าสุดที่นับไปแล้ว ใช้ถอนออกเมื่อตรวจข้อความเดิมใหม่หลังเพิ่มชื่อเฉพาะ
+    const evaluate = async (heard, { again = false } = {}) => {
       stopAll();
+      if (again && last) {
+        session.attempts -= 1;
+        if (last.pass) session.passes -= 1;
+        if (last.advanced) session.graduated -= 1;
+      }
+      last = null;
       const text = String(heard || '').trim();
       if (!text) { fill(out, notice('warn', 'ไม่ได้ยินเสียงหรือไม่ได้พิมพ์อะไร ลองอีกครั้ง (ไม่นับครั้งนี้)')); drawControls(); return; }
       const m = mode;
-      const sc = scoreAttempt(d.text, text, { mode: m });
+      const sc = scoreAttempt(d.text, text, { mode: m, names });
       let nd = d;
       if (!peeked) {
         const noisy = isNoisy(sc);
@@ -186,6 +208,7 @@ export async function render(root, params = {}) {
         session.attempts += 1;
         if (sc.pass) session.passes += 1;
         const advanced = nd.stage > d.stage;
+        last = { pass: sc.pass, advanced };
         if (advanced) { session.graduated += 1; session.queue = session.queue.filter((x) => x !== d.id); }
         else { session.queue = session.queue.filter((x) => x !== d.id); session.queue.push(d.id); }
       }
@@ -201,6 +224,7 @@ export async function render(root, params = {}) {
         ...sc.missed.map((w) => h('li', {}, h('span', { class: 'chip bad', lang: 'en' }, w), ' ตกหล่น/ไม่ได้ยิน')),
         ...sc.extra.map((w) => h('li', {}, h('span', { class: 'chip', lang: 'en' }, w), ' เป็นคำเกิน')),
       ];
+      const candidates = m === 'speak' ? nameCandidates(before.text, sc) : [];
       const tips = (before.watch || []).filter((w) => sc.pairs.some((p) => p.target === w.word.toLowerCase()) || sc.missed.includes(w.word.toLowerCase()));
       fill(out, h('div', { class: 'notice ' + (sc.pass ? 'good' : 'bad'), id: 'dr-result' },
         h('strong', {}, sc.pass ? '✅ ผ่านครั้งนี้' : '❌ ยังไม่ผ่าน'),
@@ -213,6 +237,13 @@ export async function render(root, params = {}) {
         noisy && h('p', { class: 'muted', id: 'dr-noisy' }, `ที่ได้ยินต่างจากประโยคนี้เกือบทั้งหมด (ผิด ${sc.errors}/${sc.total} คำ) อาจพูดคนละประโยค พูดเบาเกินไป หรือเครื่องฟังไม่รู้เรื่อง จึงไม่แจกแจงรายคำและไม่นับเป็นสถิติคำที่พลาด — ฟังตัวอย่างแล้วลองอีกครั้ง`),
         issues.length > 0 && h('ul', { class: 'chips' }, issues.slice(0, 8)),
         issues.length > 8 && h('p', { class: 'muted' }, `…และอีก ${issues.length - 8} จุด`),
+        sc.named.length > 0 && h('ul', { class: 'chips', id: 'dr-named' }, sc.named.map((p) => h('li', {}, h('span', { class: 'chip', lang: 'en' }, p.target), ' ชื่อไทย ไม่หักคะแนน (ระบบได้ยินเป็น ', h('span', { lang: 'en' }, p.heard), ')'))),
+        candidates.length > 0 && h('div', { class: 'row', id: 'dr-cand' }, h('span', { class: 'muted' }, 'เป็นชื่อเฉพาะไทยหรือไม่? กดแล้วระบบจะตรวจครั้งนี้ใหม่โดยไม่หักคะแนนชื่อนั้น:'),
+          candidates.slice(0, 5).map((n) => btn(`“${n}” เป็นชื่อไทย`, async (ev) => {
+            ev.target.disabled = true;
+            names = await addNames([n]);
+            await evaluate(heardText, { again: true });
+          }, 'small', { 'data-name': n }))),
         tips.length > 0 && h('ul', {}, tips.map((w) => h('li', {}, '🔈 ', h('strong', { lang: 'en' }, w.word), w.tip ? ' — ' + w.tip : ''))),
         !sc.pass && m === 'speak' && sc.pairs.length > 0 && h('p', { class: 'muted' }, 'เคล็ดลับ: กด 🐢 ฟังช้า ๆ แล้วพูดตามทีละวลี เน้นเสียงท้ายคำและพยางค์เน้น ถ้าคำเดิมโดนฟังผิดซ้ำ ๆ ลองพิมพ์ตามเพื่อจำสะกดก่อน แล้วกลับมาพูด'));
       fill(controls,

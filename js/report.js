@@ -116,8 +116,8 @@ export function buildReport(d) {
 
   /* 6.5) ฝึกพูด/พิมพ์ตามจนผ่าน (ไม่ใส่เนื้อประโยค มีแค่จำนวนและคำที่พลาด) */
   if ((d.drills || []).length) {
-    const ds = drillStats(d.drills, d.today);
-    const conf = topConfusions(d.drills, 5);
+    const ds = drillStats(d.drills, d.today, d.thaiNames || []);
+    const conf = topConfusions(d.drills, 5, d.thaiNames || []);
     section('6.5) ฝึกพูด/พิมพ์ตามจนผ่าน');
     L.push(`- ประโยคทั้งหมด ${ds.total} · ผ่านแล้ว ${ds.passed} · กำลังเรียน ${ds.learning} · ถึงกำหนดวันนี้ ${ds.due}`);
     if (ds.topMisses.length) L.push(`- คำที่พลาดบ่อย: ${ds.topMisses.slice(0, 6).map((m) => `${m.word} ×${m.count}`).join(' · ')}`);

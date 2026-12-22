@@ -5,7 +5,7 @@
 /** store ที่ซิงก์ทั้งก้อน (แถวมี id) */
 export const SYNC_STORES = ['sessions', 'submissions', 'vault', 'errors', 'cando', 'checkpoints', 'attempts', 'drills', 'framelog', 'pronwords', 'c1log'];
 /** ค่าใน store settings ที่ซิงก์ (ที่เหลือเป็นของเครื่องนั้น เช่น AI/โมเดล/ร่างงานเขียน) */
-export const SYNC_SETTINGS = ['planStart', 'weeklyHours', 'startLevel', 'targets', 'ieltsTarget', 'grammarProgress', 'grammarFlags'];
+export const SYNC_SETTINGS = ['planStart', 'weeklyHours', 'startLevel', 'targets', 'ieltsTarget', 'grammarProgress', 'grammarFlags', 'thaiNames'];
 /** ค่าที่ผูกกับเครื่อง: ไม่ส่งออกไปกับไฟล์สำรอง ไม่ซิงก์ และไม่ถูกทับตอนกู้คืน */
 export const DEVICE_KEYS = ['apiKey', 'syncToken', 'syncRepo', 'syncLastAt', 'syncLastError'];
 export const TOMB_KEY = 'syncTombstones';

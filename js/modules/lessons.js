@@ -9,6 +9,7 @@ import { ai } from '../ai/index.js';
 import { logSession } from '../sessions.js';
 import { addCard } from '../vault-api.js';
 import { addDrills } from '../drill-api.js';
+import { loadNames } from '../names-api.js';
 import { scoreAttempt } from '../drill-engine.js';
 import { createSpeaker, RATE_SLOW } from '../tts.js';
 import { createDictation, dictationSupported } from '../dictation.js';
@@ -433,7 +434,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, onSaved }) {
       }, 'primary small', { 'data-recall-mic': '' }) : null;
       const cmp = btn('เทียบ', async () => {
         dict?.stop();
-        const sc = scoreAttempt(it.c1, ta.value, { mode: 'speak' });
+        const sc = scoreAttempt(it.c1, ta.value, { mode: 'speak', names: await loadNames() });
         it.recallTries = (it.recallTries || 0) + 1;
         it.recallBest = Math.max(it.recallBest || 0, sc.accuracy);
         it.recallPass = !!(it.recallPass || sc.pass);

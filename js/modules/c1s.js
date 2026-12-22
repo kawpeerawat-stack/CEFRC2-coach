@@ -14,6 +14,7 @@ import { createSpeaker, RATE_SLOW } from '../tts.js';
 import { createDictation, dictationSupported } from '../dictation.js';
 import { scoreAttempt } from '../drill-engine.js';
 import { addDrills } from '../drill-api.js';
+import { loadNames } from '../names-api.js';
 import {
   STATUS, MAX_ITEMS, paragraphs, paragraphProblem, sanitizeUpgrade, diffWords, localCheckSpeak, trackOf,
   sanitizeCheck, sanitizeScan, progress, summary, focus, newThisWeek, nextPractice, isSpeakingSource, words, NEW_PER_WEEK,
@@ -222,7 +223,7 @@ async function upgradeView(row) {
           sb.el,
           h('div', { class: 'row' }, btn('เทียบ', async () => {
             sb.stop();
-            const sc = scoreAttempt(it.rewrite, sb.ta.value, { mode: 'speak' });
+            const sc = scoreAttempt(it.rewrite, sb.ta.value, { mode: 'speak', names: await loadNames() });
             it.recallTries = (it.recallTries || 0) + 1;
             it.recallBest = Math.max(it.recallBest || 0, sc.accuracy);
             it.recallPass = !!(it.recallPass || sc.pass);

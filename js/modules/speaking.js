@@ -14,6 +14,7 @@ import { SPEAKING_TASKS } from '../data/tasks.js';
 import { RUBRICS } from '../data/rubrics.js';
 import { asrDiffs } from '../drill-engine.js';
 import { addDrills } from '../drill-api.js';
+import { loadNames } from '../names-api.js';
 
 export const title = 'Speaking Studio';
 const BASE = '/speaking';
@@ -47,6 +48,7 @@ export async function render(root, params) {
 
 async function studio(root, task) {
   const cfg = await loadConfig();
+  const names = await loadNames();
   const info = await ai.info();
   const tier = tierPicker(info);   // อยู่นอก showNext เพื่อให้ค่าที่ติ๊กอยู่ข้ามเทิร์น
   const skill = skillOf(task);
@@ -212,7 +214,7 @@ async function studio(root, task) {
 
   // คำที่ตั้งใจพูดแต่ระบบถอดเสียงเป็นอีกคำ (เทียบข้อความดิบจากระบบกับที่คุณครูแก้ใน transcript)
   function asrCard(subId) {
-    const diffs = turns.filter((t) => t.role === 'user' && t.asr).flatMap((t) => asrDiffs(t.asr, t.text));
+    const diffs = turns.filter((t) => t.role === 'user' && t.asr).flatMap((t) => asrDiffs(t.asr, t.text, 8, names));
     const seen = new Set();
     const rows = diffs.filter((d) => { const k = d.intended + '>' + d.heard; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
     if (!rows.length) return null;
