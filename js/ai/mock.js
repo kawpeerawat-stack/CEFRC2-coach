@@ -138,6 +138,11 @@ export async function generate({ kind, payload }) {
       c1: [{ original, c1: `Well, I'd say ${original.replace(/[.!?]$/, '')}, mainly because it matters to me.`, moves: [payload.moves?.[0]?.id || 's-extend'], cue: ["I'd say", 'mainly because'], thai: '[จำลอง] ตัวอย่างการตอบแล้วขยาย' }],
       used: [], summary: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับการแก้จริง' };
   }
+  if (kind === 'dayreview') {
+    const skills = {};
+    for (const [id, v] of Object.entries(payload.skills || {})) if (v.facts.length) skills[id] = { good: '', problem: `[จำลอง] ${v.facts[0]}`, quote: '', fix: '[จำลอง] เชื่อมต่อ Claude เพื่อรับคำแนะนำจริง' };
+    return { skills, focus: '[จำลอง] ยังไม่มีการประเมินจริง', overall: '[จำลอง] ไม่ได้ประเมินจริง' };
+  }
   if (kind === 'lessonwrite') {
     return { used: [], errors: [], better: '', overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับผลตรวจจริง' };
   }

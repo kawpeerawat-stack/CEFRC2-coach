@@ -42,7 +42,7 @@ export async function render(root) {
         h('li', {}, h('a', { class: 'item-link', href: '#/writing/diag-writing' }, h('strong', {}, 'งานเขียนวัดระดับ'), h('br'), h('small', { class: 'muted' }, '150 คำขึ้นไป · 25 นาที · ต้องเชื่อมต่อ Claude จึงจะได้ผลประเมินจริง'))),
         h('li', {}, h('a', { class: 'item-link', href: '#/reading' }, h('strong', {}, 'แบบฝึกอ่านจับเวลา'), h('br'), h('small', { class: 'muted' }, 'เริ่มที่ระดับ B2 ถ้าได้ 70% ขึ้นไปให้ทำระดับ C1 ต่อ'))),
         h('li', {}, h('a', { class: 'item-link', href: '#/listening' }, h('strong', {}, 'แบบฝึกฟังจับเวลา'), h('br'), h('small', { class: 'muted' }, 'ตรวจด้วยเฉลยในเครื่อง'))),
-        h('li', {}, h('a', { class: 'item-link', href: '#/' }, h('strong', {}, 'บันทึกผลสอบภายนอก'), h('br'), h('small', { class: 'muted' }, 'เช่น EF SET เป็นจุดตั้งต้น (Baseline) ที่หน้าแดชบอร์ด'))))),
+        h('li', {}, h('a', { class: 'item-link', href: '#/stats' }, h('strong', {}, 'บันทึกผลสอบภายนอก'), h('br'), h('small', { class: 'muted' }, 'เช่น EF SET เป็นจุดตั้งต้น (Baseline) ที่หน้าแดชบอร์ด'))))),
     h('h2', {}, 'Can-do checklist'),
     SKILLS.map((sk) => h('details', { class: 'card' },
       h('summary', {}, `${sk.th} (${sk.en})`),

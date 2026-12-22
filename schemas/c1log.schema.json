@@ -18,7 +18,9 @@
         "upgrade",
         "transfer",
         "scan",
-        "lesson"
+        "lesson",
+        "path",
+        "day"
       ]
     },
     "isMock": {
@@ -194,7 +196,10 @@
         "own",
         "short",
         "build",
-        "skip"
+        "skip",
+        "dictation",
+        "shadow",
+        "vocab"
       ],
       "description": "lesson: ขั้นของบท (words…build = ขั้นย่อย 1–5 ของบทพูด, skip = ข้ามขั้น of ไว้)"
     },
@@ -241,6 +246,36 @@
     "of": {
       "type": "string",
       "description": "lesson skip: ขั้นที่ข้าม"
+    },
+    "skill": {
+      "enum": [
+        "listen",
+        "read"
+      ],
+      "description": "path: ทักษะของขั้นย่อย"
+    },
+    "itemId": {
+      "type": "string",
+      "description": "path: id บทฟัง/บทอ่าน"
+    },
+    "misses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "path: คำที่พลาด"
+    },
+    "day": {
+      "type": "string",
+      "description": "day: วันที่ประเมิน (YYYY-MM-DD)"
+    },
+    "review": {
+      "type": "object",
+      "description": "day: ผลประเมินของ Claude { skills, focus, overall }"
+    },
+    "noAi": {
+      "type": "boolean",
+      "description": "lesson task: ส่งแล้วแต่ AI ใช้ไม่ได้"
     }
   }
 }

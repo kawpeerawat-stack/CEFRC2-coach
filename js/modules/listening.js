@@ -8,6 +8,9 @@ import { LISTENING_ITEMS } from '../data/listening.js';
 import { renderQuiz } from '../quiz.js';
 import { itemList } from './reading.js';
 import { logSession } from '../sessions.js';
+import { quizPass } from '../path-engine.js';
+import { LISTEN_STEPS } from '../data/daily.js';
+import { itemStepper, stepHead, renderListenStep } from '../practice-steps.js';
 import { todayISO, fmtDate } from '../dates.js';
 import { refresh } from '../router.js';
 
@@ -118,18 +121,18 @@ export async function render(root, params) {
   if (params.id) {
     const item = LISTENING_ITEMS.find((x) => x.id === params.id);
     if (!item) { root.append(h('h1', {}, 'ไม่พบรายการนี้'), h('a', { href: '#' + BASE }, 'กลับ')); return undefined; }
-    add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการแบบฝึกฟัง')), h('h1', { lang: 'en' }, item.title));
+    if (params.step === 'dictation' || params.step === 'shadow') return renderListenStep(root, item, params.step);
+    add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการแบบฝึกฟัง')), h('h1', { lang: 'en' }, item.title), await itemStepper('listen', item, 'quiz'), stepHead(LISTEN_STEPS, 'quiz'));
     const speaker = createSpeaker();
     const p = player(item, speaker);
     const after = h('div', {},
       (item.lines || item.ttsScript) && transcript(item, speaker, p.voiceMap),
       vocabCard(item, { source: `listening:${item.id}`, speaker, voiceOpts: { accent: 'en-GB' } }));
-    const off = renderQuiz(root, { item, module: 'listening', skill: 'listening', stimulus: p.el, afterSubmit: after, onSubmit: () => speaker.stop() });
+    const off = renderQuiz(root, { item, module: 'listening', skill: 'listening', stimulus: p.el, afterSubmit: after, onSubmit: () => speaker.stop(), next: { href: `#${BASE}/${item.id}/dictation`, th: 'เขียนตามคำบอก' } });
     return () => { p.stop(); off(); };
   }
-  const latest = new Map();
-  (await getAll('attempts')).filter((a) => a.module === 'listening').forEach((a) => { const o = latest.get(a.itemId); if (!o || o.createdAt < a.createdAt) latest.set(a.itemId, a); });
-  const passedIds = new Set([...latest.values()].filter((a) => a.total && a.score / a.total >= 0.7).map((a) => a.itemId));
+  const attempts = (await getAll('attempts')).filter((a) => a.module === 'listening');
+  const passedIds = new Set(LISTENING_ITEMS.filter((it) => quizPass(attempts.filter((a) => a.itemId === it.id))).map((it) => it.id));
   const cover = topicCoverage(LISTENING_ITEMS, passedIds);
   const levels = [...new Set(LISTENING_ITEMS.map((x) => x.level))];
   add(root,

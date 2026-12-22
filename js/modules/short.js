@@ -164,10 +164,13 @@ async function view(root, id, top) {
       sub.short.check = { ...sanitizeShort(raw, sub.text, p, sub.short.words), isMock: !!raw.isMock, model: raw.isMock ? 'mock' : info.model, at: new Date().toISOString() };
       await put('submissions', sub);
       showCheck();
-    } catch (e) { toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองอีกครั้ง'; }
+    } catch (e) {
+      toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองอีกครั้ง';
+      if (!sub.short.noAi) { sub.short.noAi = true; await put('submissions', sub); }   // AI ใช้ไม่ได้: นับว่าทำแล้ว (ถ้าตรวจทีหลังแล้วไม่ผ่าน จะกลับเป็นยังไม่ผ่าน)
+    }
   }, 'primary');
   fill(out, card('ตรวจแบบเบา',
     info.isMock && notice('warn', 'โหมดจำลอง: ผลตรวจไม่ใช่ของจริงและไม่นับ'),
     h('p', {}, 'ดูว่าครบ 3 ประเด็นไหม น้ำเสียงเหมาะไหม ข้อผิดสำคัญ และคำที่แม่นกว่า (ใช้รุ่นประจำวัน)'), go,
-    h('p', { class: 'muted' }, 'ข้ามการตรวจได้ งานถูกบันทึกแล้วและนับวันต่อเนื่องแล้ว'), actions()));
+    h('p', { class: 'muted' }, 'ทักษะเขียนของวันนี้จะผ่านเมื่อผลตรวจ "ผ่าน" ถ้ายังไม่ผ่านให้กด "แก้แล้วส่งใหม่"'), actions()));
 }

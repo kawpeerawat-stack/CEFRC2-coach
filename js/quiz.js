@@ -1,17 +1,21 @@
 // แบบฝึกปรนัยจับเวลา ตรวจด้วยเฉลยในเครื่อง (ใช้ร่วมกันโดย Reading Lab และ Listening Lab)
 import { h, card, btn, badge, toast, uid, fill } from './ui.js';
-import { put } from './db.js';
+import { put, getAll } from './db.js';
 import { createTimer } from './timer.js';
 import { logSession } from './sessions.js';
+import { refresh } from './router.js';
+import { quizPass } from './path-engine.js';
+import { QUIZ_FIRST, QUIZ_RETRY } from './data/daily.js';
 
 const TAGS = { detail: 'รายละเอียด', inference: 'อนุมาน', purpose: 'จุดประสงค์', tone: 'น้ำเสียง', vocab: 'คำศัพท์', main: 'ใจความหลัก', tfng: 'True / False / Not Given', reference: 'คำอ้างอิง' };
 
 /**
  * @param opts { item, module, skill, stimulus: Node (บทอ่านหรือเครื่องเล่นเสียง), afterSubmit?: Node, onSubmit?: ({score,total}) => void,
- *               split?: boolean — จอกว้าง: บทอ่านซ้าย คำถามขวา เลื่อนแยกกัน (แบบสอบ IELTS บนคอมพิวเตอร์) }
+ *               split?: boolean — จอกว้าง: บทอ่านซ้าย คำถามขวา เลื่อนแยกกัน (แบบสอบ IELTS บนคอมพิวเตอร์),
+ *               next?: { href, th } — ขั้นต่อไปของบท }
  * @returns cleanup function
  */
-export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, onSubmit, split = false }) {
+export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, onSubmit, split = false, next = null }) {
   const timer = createTimer({ mode: 'down', seconds: item.minutes * 60, onEnd: () => toast('หมดเวลาแล้ว ส่งคำตอบได้เลย') });
   const result = h('div', { role: 'status' });
   const stage = h('div');
@@ -46,9 +50,12 @@ export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, o
       const total = groups.length;
       await put('attempts', { id: uid(), module, itemId: item.id, level: item.level, score, total, answers, durationSec: timer.elapsed(), createdAt: new Date().toISOString() });
       await logSession({ minutes: Math.max(1, timer.elapsed() / 60), skill, module, kind: 'loop', note: item.title });
+      const pass = quizPass((await getAll('attempts')).filter((a) => a.module === module && a.itemId === item.id));
+      const again = pass ? null : btn('ทำบทนี้ใหม่', () => { window.scrollTo(0, 0); refresh(); }, 'primary', { 'data-again': '' });
       result.replaceChildren(card('ผลแบบฝึก',
         h('p', { class: 'headline' }, `${score}/${total} ข้อ (${Math.round(score / total * 100)}%)`),
-        h('p', { class: 'muted' }, `ข้อสอบระดับ ${item.level} · ถือว่าผ่านระดับนี้เมื่อได้ 70% ขึ้นไป`),
+        h('div', { class: 'notice ' + (pass ? 'good' : 'warn'), 'data-quiz-pass': pass ? '1' : '0' }, pass ? h('strong', {}, 'ผ่านขั้นนี้แล้ว 🎉 ') : h('strong', {}, 'ยังไม่ผ่าน '),
+          pass ? (next ? h('a', { class: 'btn', href: next.href }, `ขั้นต่อไป: ${next.th} →`) : '') : [`ต้องได้ ${QUIZ_FIRST * 100}% ในครั้งแรก อ่านเฉลยด้านบนให้เข้าใจ แล้วทำใหม่ให้ได้ ${QUIZ_RETRY * 100}% `, again]),
         afterSubmit));
       onSubmit?.({ score, total });
       result.scrollIntoView({ block: 'nearest' });

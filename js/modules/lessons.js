@@ -18,6 +18,10 @@ import { WRITE_LESSONS, WRITE_PLAN, findWriteLesson } from '../data/lessons-writ
 import { SPEAK_LESSONS, SPEAK_STEPS, LEVEL_NOTE, findSpeakLesson, SPEAK_SECONDS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from '../data/lessons-speak.js';
 import { STEP_VIEW, builtAnswer } from '../speak-steps.js';
 import { stressed } from '../stress-ui.js';
+import { refresh as redraw } from '../router.js';
+import { passes } from '../path-engine.js';
+import { WRITE_STEPS } from '../data/daily.js';
+import { stepHead } from '../practice-steps.js';
 import { SPOKEN_MOVES, findSpoken } from '../data/c1speak.js';
 import { findMove } from '../data/c1moves.js';
 import {
@@ -39,7 +43,7 @@ const onLeave = (fn) => cleanups.push(fn);
 
 export async function render(root, params) {
   cleanups = [];
-  if (params.track === 'w' && params.id) await writeLesson(root, findWriteLesson(params.id));
+  if (params.track === 'w' && params.id) await writeLesson(root, findWriteLesson(params.id), params.step);
   else if (params.track === 's' && params.id) await speakLesson(root, findSpeakLesson(params.id), params.step);
   else if (params.track) root.append(h('h1', {}, 'ไม่พบบทนี้'), link('← บทเรียน', '#' + BASE));
   else await home(root);
@@ -100,7 +104,7 @@ async function home(root) {
   const pos = speakPosition(rows, SPEAK_LESSONS, SPEAK_STEPS, SPEAK_OPTS);
   add(root,
     h('h1', {}, 'บทเรียน'),
-    notice('', 'ไต่ทีละบท: รับคำและวลีเข้าก่อน แล้วค่อยฝึกใช้ · ตัวอย่างกับข้อฝึกในบทเดียวกันใช้คำชุดเดียวกันเสมอ · ตัวช่วยลดลงทีละขั้นจนเขียน/พูดได้เอง · แนะนำสายพูดวันละ 2–3 ขั้น สายเขียนวันละ 1 บท'),
+    notice('', 'ต้องทำอะไรวันนี้ดูที่ ', link('หน้าวันนี้', '#/'), ' · ไต่ทีละบท: รับคำและวลีเข้าก่อน แล้วค่อยฝึกใช้ · ตัวอย่างกับข้อฝึกในบทเดียวกันใช้คำชุดเดียวกันเสมอ · ตัวช่วยลดลงทีละขั้นจนเขียน/พูดได้เอง'),
     speakMap(pos),
     card('สายเขียน — คำศัพท์ C1 ทีละชุด',
       h('p', { class: 'muted' }, `ผ่านแล้ว ${doneW}/${WRITE_LESSONS.length} บทที่เปิดแล้ว · ข้อฝึกตรวจในเครื่อง ไม่ใช้เครดิต`),
@@ -109,7 +113,7 @@ async function home(root) {
 }
 
 /* ================= บทเขียน ================= */
-async function writeLesson(root, lesson) {
+async function writeLesson(root, lesson, stepParam) {
   if (!lesson) { root.append(h('h1', {}, 'ไม่พบบทนี้'), link('← บทเรียน', '#' + BASE)); return; }
   const v = await voice();
   const rows = await loadRows();
@@ -138,28 +142,37 @@ async function writeLesson(root, lesson) {
   });
   const bank = h('ul', { class: 'chips bank' }, lesson.words.map((w) => h('li', { class: 'chip', lang: 'en', title: w.th }, w.c1)));
 
+  const done = passes({ c1log: rows });
+  const okStep = (s) => done.has(`write:${lesson.id}:${s.key}`);
+  const cur = WRITE_STEPS.find((s) => !okStep(s)) || WRITE_STEPS[0];
+  const step = WRITE_STEPS.find((s) => String(s.no) === String(stepParam)) || cur;
+  const href = (s) => `#${BASE}/w/${lesson.id}/${s.no}`;
   add(root,
-    h('p', {}, link('← บทเรียน', '#' + BASE)),
+    h('p', {}, link('← แผนที่บทเรียน', '#' + BASE)),
     h('h1', {}, `บทเขียน ${lesson.no}: ${lesson.title}`),
     h('p', {}, badge(STATUS_TH[st], STATUS_TONE[st]), ' ', lesson.goal),
+    h('ol', { class: 'stepper n3', 'aria-label': 'ขั้นของบทนี้' }, WRITE_STEPS.map((s) => h('li', { 'data-step': s.key, 'data-state': okStep(s) ? 'done' : 'open', 'aria-current': s === step ? 'step' : null },
+      h('a', { class: 'st', href: href(s) }, h('b', {}, okStep(s) ? '✓' : String(s.no)), h('small', {}, s.th))))),
+    stepHead(WRITE_STEPS, step.key));
+  if (step.key === 'guided') add(root,
     reviewWrite(WRITE_LESSONS.find((l) => l.no === lesson.no - 1)),
-    card('ขั้นที่ 1 · รูปแบบ',
+    card('รูปแบบของบทนี้',
       h('p', { class: 'formula', lang: 'en' }, lesson.pattern.formula),
       h('p', {}, lesson.pattern.th),
       h('ol', { class: 'models' }, lesson.models.map((m) => h('li', {},
         h('div', {}, h('small', { class: 'muted' }, 'แบบง่าย  '), h('del', { lang: 'en' }, m.plain)),
         h('div', {}, h('small', { class: 'muted' }, 'C1  '), h('ins', { lang: 'en' }, m.c1), ' ', v.listen(m.c1)))))),
-    card('ขั้นที่ 2 · คำใหม่ของบทนี้',
+    card('คำใหม่ของบทนี้',
       h('p', { class: 'muted' }, 'อ่านความหมายและประโยคตัวอย่าง กดฟัง แล้วส่งเข้าคลังเพื่อทบทวนวันหลัง (ระดับคำเป็นค่าประมาณ)'),
       h('ul', { class: 'list' }, wordRows.map((r) => r.el)), allBtn),
-    practiceStep(lesson, 'guided', { bank, t0 }),
-    practiceStep(lesson, 'hidden', { t0 }),
-    await taskStep(lesson),
-    card('ขั้นที่ 6 · ทบทวนและไปต่อ',
+    practiceStep(lesson, 'guided', { bank, t0, nextHref: href(WRITE_STEPS[1]) }));
+  else if (step.key === 'hidden') add(root, practiceStep(lesson, 'hidden', { t0, nextHref: href(WRITE_STEPS[2]) }));
+  else add(root, h('div', {}, h('small', { class: 'muted' }, 'คลังคำของบทนี้: '), bank), await taskStep(lesson),
+    card('ทบทวนและไปต่อ',
       h('ul', {},
         h('li', {}, 'คำที่ส่งเข้าคลังจะถูกนัดทบทวนที่หน้า ', link('คลัง', '#/vault')),
         move && h('li', {}, 'ใช้คำชุดนี้กับเรื่องใหม่ได้ที่ ', link(`กลวิธี "${move.th}"`, `#/c1/move/${move.id}`)),
-        h('li', {}, `ผ่านบทเมื่อขั้นที่ 4 ถูก ${WRITE_PASS} ข้อขึ้นไป (ดูเฉลยไม่นับ ใช้คำใบ้ได้)`)),
+      ),
       next ? link(`ไปบทที่ ${next.no}: ${next.title}`, `#${BASE}/w/${next.id}`, 'btn') : link('กลับหน้าบทเรียน', '#' + BASE, 'btn')));
 }
 
@@ -182,7 +195,7 @@ function reviewWrite(prev) {
 }
 
 /** ขั้นฝึก 3 (เห็นคลังคำ) / 4 (ซ่อนคลังคำ + ใบ้ทีละขั้น) — ตรวจในเครื่อง */
-function practiceStep(lesson, step, { bank, t0 }) {
+function practiceStep(lesson, step, { bank, t0, nextHref }) {
   const hidden = step === 'hidden';
   const items = lesson[step];
   const state = items.map(() => ({ done: false, ok: false, revealed: false, hints: 0, answer: '' }));
@@ -198,11 +211,10 @@ function practiceStep(lesson, step, { bank, t0 }) {
     await put('c1log', { id: uid(), kind: 'lesson', track: 'write', lessonId: lesson.id, step, score: ok, total: items.length,
       items: items.map((it, i) => ({ prompt: it.prompt, answer: state[i].answer, ok: state[i].ok })), createdAt: new Date().toISOString() });
     await logSession({ minutes: Math.min(30, (Date.now() - t0) / 60000), skill: 'writing', module: 'lessons', kind: 'loop', note: `บทเขียน ${lesson.no} ${step}` });
-    const pass = hidden && ok >= WRITE_PASS;
-    fill(out, hidden
-      ? notice(pass ? 'good' : 'warn', pass ? `ผ่านบทนี้แล้ว (${ok}/${items.length}) 🎉 ` : `ได้ ${ok}/${items.length} — ต้อง ${WRITE_PASS} ข้อขึ้นไป ทบทวนคำในขั้นที่ 2 แล้วลองใหม่ `,
-        btn('ฝึกขั้นนี้ใหม่', () => location.reload(), 'small'))
-      : notice('good', `ทำครบแล้ว ผ่าน ${ok}/${items.length} — ไปขั้นที่ 4 ฝึกแบบซ่อนคลังคำ`));
+    const need = hidden ? WRITE_PASS : WRITE_STEPS[0].need;
+    const pass = ok >= need;
+    fill(out, notice(pass ? 'good' : 'warn', pass ? h('strong', {}, `ผ่านขั้นนี้แล้ว (${ok}/${items.length}) 🎉 `) : `ได้ ${ok}/${items.length} ต้อง ${need} ข้อขึ้นไป ทบทวนคำแล้วลองใหม่ `,
+      pass && nextHref ? link('ขั้นต่อไปของบทนี้ →', nextHref, 'btn') : null, ' ', btn('ฝึกขั้นนี้ใหม่', () => { window.scrollTo(0, 0); redraw(); }, 'small')), link('กลับหน้าวันนี้', '#/', 'btn'));
   }
   const list = h('ol', { class: 'practice' }, items.map((it, i) => {
     const s = state[i];
@@ -238,7 +250,7 @@ function practiceStep(lesson, step, { bank, t0 }) {
       h('p', { class: 'en orig', lang: 'en' }, it.prompt), ta, h('div', { class: 'row' }, check, hintBtn, reveal), hintBox, fb);
   }));
   update();
-  const c = card(hidden ? 'ขั้นที่ 4 · ฝึกแบบซ่อนคลังคำ' : 'ขั้นที่ 3 · ฝึกแบบเห็นคลังคำ',
+  const c = card(hidden ? 'ฝึกแบบซ่อนคลังคำ' : 'ฝึกแบบเห็นคลังคำ',
     h('p', {}, hidden ? 'คำเดิม ประโยคใหม่ — นึกคำเอง ถ้านึกไม่ออกกด "ขอใบ้" (ความหมาย → ตัวอักษรแรก) ใช้ใบ้แล้วยังนับว่าผ่าน' : 'เขียนแต่ละประโยคใหม่ด้วยคำจากคลังคำด้านล่าง เปลี่ยนเท่าที่จำเป็น ความหมายต้องเท่าเดิม'),
     bank && h('div', {}, h('small', { class: 'muted' }, 'คลังคำ: '), bank),
     score, list, out);
@@ -270,9 +282,16 @@ async function taskStep(lesson) {
         r.errors.length > 0 && h('ul', {}, r.errors.map((e) => h('li', {}, h('del', { lang: 'en' }, e.span), ' → ', h('ins', { lang: 'en' }, e.fix), e.why && ` — ${e.why}`))),
         r.better && h('p', {}, h('strong', {}, 'ฉบับแก้: '), h('span', { lang: 'en' }, r.better))));
       go.textContent = 'ตรวจแล้ว';
-    } catch (e) { toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองอีกครั้ง'; }
+    } catch (e) {
+      toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองตรวจอีกครั้ง';
+      if (!out.dataset.noAi) {     // AI ใช้ไม่ได้: เก็บงานไว้และนับว่าทำแล้ว (ตรวจได้ทีหลัง)
+        out.dataset.noAi = '1';
+        await put('c1log', { id: uid(), kind: 'lesson', track: 'write', lessonId: lesson.id, step: 'task', text: ta.value.trim(), words: c.words, used: c.used, noAi: true, createdAt: new Date().toISOString() });
+        fill(out, notice('warn', 'ตรวจด้วย AI ไม่ได้ตอนนี้ แต่บันทึกงานและนับว่าทำขั้นนี้แล้ว'));
+      }
+    }
   }, 'primary');
-  return card('ขั้นที่ 5 · เขียนจริง (ไม่บังคับ)',
+  return card('เขียนจริง',
     h('p', {}, t.th), h('p', { lang: 'en', class: 'en orig' }, t.en),
     h('p', { class: 'muted' }, `${t.min}–${t.max} คำ ใช้คำจากบทนี้อย่างน้อย ${t.need} คำ`),
     info.isMock && notice('warn', 'โหมดจำลอง: ผลตรวจไม่ใช่ของจริง'),

@@ -72,6 +72,7 @@ async function run(stores, mode, fn) {
 }
 
 const nowISO = () => new Date().toISOString();
+const PROGRESS = new Set(['attempts', 'c1log', 'submissions']);   // ข้อมูลที่ใช้ตัดสินว่าวันนี้ผ่านทักษะไหนแล้ว
 /** แจ้งระบบซิงก์ว่ามีข้อมูลเปลี่ยน (ไม่ทำอะไรถ้าไม่ได้เปิดซิงก์) */
 const dirty = () => { try { globalThis.dispatchEvent?.(new Event('c2:dirty')); } catch { /* ไม่มี window (ตอนทดสอบ) */ } };
 /** ประทับเวลาแก้ไขล่าสุด (_u) ให้ทุกแถวที่เขียน — ใช้ตัดสินว่าฉบับไหนใหม่กว่าตอนซิงก์ข้ามเครื่อง */
@@ -84,6 +85,7 @@ export const put = async (store, value) => {
   stamp(store, value);
   const out = await run(store, 'readwrite', (tx) => { tx.objectStore(store).put(value); return value; });
   if (syncRelevant(store, value)) dirty();
+  if (PROGRESS.has(store)) { try { globalThis.dispatchEvent?.(new Event('c2:progress')); } catch { /* ตอนทดสอบ */ } }
   return out;
 };
 /** ลบแถว และจดว่าลบเมื่อไร (tombstone) เพื่อให้เครื่องอื่นลบตามตอนซิงก์ */

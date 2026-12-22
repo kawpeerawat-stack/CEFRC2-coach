@@ -19,13 +19,13 @@ const EFFORT_OPTIONS = [['high', 'high — ละเอียด (แนะน�
 
 /** สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ (ไม่มี API key / ไม่มีเนื้อหางาน) */
 async function makeReport(days) {
-  const [sessions, attempts, errors, vault, submissions, drills, framelog, pronwords, grammarProgress, grammarFlags, c1log, thaiNames] = await Promise.all([
+  const [sessions, attempts, errors, vault, submissions, drills, framelog, pronwords, grammarProgress, grammarFlags, c1log, thaiNames, restDays, dailyStart] = await Promise.all([
     getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'), getAll('drills'), getAll('framelog'), getAll('pronwords'),
-    getSetting('grammarProgress', {}), getSetting('grammarFlags', []), getAll('c1log'), getSetting('thaiNames', []),
+    getSetting('grammarProgress', {}), getSetting('grammarFlags', []), getAll('c1log'), getSetting('thaiNames', []), getSetting('restDays', []), getSetting('dailyStart', null),
   ]);
   const ieltsTarget = (await loadConfig()).ieltsTarget;
   return buildReport({
-    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, ieltsTarget, c1log, submissions, grammarProgress, grammarFlags, thaiNames,
+    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, ieltsTarget, c1log, submissions, grammarProgress, grammarFlags, thaiNames, restDays, dailyStart,
     readingItems: READING_ITEMS, camTasks: CAM_TASKS, camParts: CAM_PARTS, grammarItems: GRAMMAR_ITEMS, grammarTopics: GRAMMAR_TOPICS,
   });
 }
@@ -146,6 +146,8 @@ export async function render(root) {
   const speechLang = select([['en-GB', 'English (UK)'], ['en-US', 'English (US)'], ['en-AU', 'English (Australia)']], cfg.speechLang);
 
   // --- แผน ---
+  const force = h('input', { type: 'checkbox', checked: cfg.forceDaily !== false, id: 'force-daily' });
+  force.addEventListener('change', async () => { await saveConfig({ forceDaily: force.checked }); toast(force.checked ? 'เปิดโหมดบังคับแล้ว' : 'ปิดโหมดบังคับแล้ว'); });
   const planStart = h('input', { type: 'date', value: cfg.planStart || todayISO() });
   const weeklyHours = h('input', { type: 'number', min: '1', max: '40', step: '0.5', inputmode: 'decimal', value: String(cfg.weeklyHours) });
   const startLevel = select(['A2', ...LEVELS], cfg.startLevel);
@@ -169,6 +171,9 @@ export async function render(root) {
 
   add(root,
     h('h1', {}, 'ตั้งค่า'),
+
+    card('ต้องผ่านครบ 4 ทักษะทุกวัน', h('label', { class: 'choice' }, force, h('span', {}, h('strong', {}, 'โหมดบังคับ: '), 'กั้นหน้าฝึกเสริม (IELTS, Cambridge, ข้อสอบจำลอง, C1, งานเต็มรูปแบบ ฯลฯ) จนกว่าจะผ่าน ฟัง พูด อ่าน เขียน ของวันนั้น')),
+      h('p', { class: 'muted' }, 'ปิดแล้วหน้าวันนี้ยังนับและประเมินเหมือนเดิม แค่ไม่กั้นหน้าอื่น')),
 
     card('ผู้ประเมิน (AI)',
       field('ผู้ให้บริการ', provider),

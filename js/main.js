@@ -4,7 +4,11 @@ import { ensureConfig, loadConfig } from './config.js';
 import { route, startRouter, buildNav, refresh, currentPath } from './router.js';
 import { h, toast } from './ui.js';
 import { startAutoSync, getSyncConfig } from './sync.js';
-import * as dashboard from './modules/dashboard.js';
+import * as today from './modules/today.js';
+import * as day from './modules/day.js';
+import * as hub from './modules/hub.js';
+import * as stats from './modules/stats.js';
+import { startDay } from './day-ui.js';
 import * as diagnostic from './modules/diagnostic.js';
 import * as writing from './modules/writing.js';
 import * as speaking from './modules/speaking.js';
@@ -65,7 +69,11 @@ async function boot() {
     return;
   }
 
-  route('/', dashboard);
+  route('/', today);
+  route('/day', day);
+  route('/day/:date', day);
+  route('/hub/:id', hub);
+  route('/stats', stats);
   route('/menu', menu);
   route('/diagnostic', diagnostic);
   route('/writing', writing);
@@ -74,12 +82,14 @@ async function boot() {
   route('/speaking/:id', speaking);
   route('/reading', reading);
   route('/reading/:id', reading);
+  route('/reading/:id/:step', reading);
   route('/grammar', grammar);
   route('/grammar/:id', grammar);
   route('/cambridge', cambridge);
   route('/cambridge/:id', cambridge);
   route('/listening', listening);
   route('/listening/:id', listening);
+  route('/listening/:id/:step', listening);
   route('/vault', vault);
   route('/reformulator', reformulator);
   route('/fixer', fixer);
@@ -114,10 +124,11 @@ async function boot() {
   window.addEventListener('c2:sync', paintSync);
   window.addEventListener('c2:pulled', (e) => {
     toast(`ดึงข้อมูลใหม่จากเครื่องอื่นแล้ว (${e.detail.pulled} รายการ)`, 4000);
-    if (currentPath() === '/') refresh();     // วาดใหม่เฉพาะหน้าแดชบอร์ด เพื่อไม่ทำลายงานที่กำลังทำอยู่ในหน้าอื่น
+    if (currentPath() === '/') refresh();     // วาดใหม่เฉพาะหน้าวันนี้ เพื่อไม่ทำลายงานที่กำลังทำอยู่ในหน้าอื่น
   });
   await paintBadge();
   await paintSync();
+  startDay();
   startRouter(main);
   startAutoSync();
 

@@ -11,13 +11,14 @@ import { pronStats } from './pron-engine.js';
 import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 import { c1Stats } from './c1-engine.js';
 import { lessonStatus, speakPosition } from './lessons-engine.js';
+import { dayStatus, passes } from './path-engine.js';
 import { WRITE_LESSONS } from './data/lessons-write.js';
 import { SPEAK_LESSONS, SPEAK_STEPS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from './data/lessons-speak.js';
 import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
-export const APP_VERSION = 'v3';
+export const APP_VERSION = 'v20';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;
@@ -210,6 +211,20 @@ export function buildReport(d) {
     L.push(`- สายเขียน: ผ่านบท ${doneW.join(', ') || '—'} จาก ${WRITE_LESSONS.length} บทที่เปิด · ฝึกแบบซ่อนคลังคำ ${hidden.length} รอบ${hidden.length ? ` (ล่าสุด ${hidden[hidden.length - 1].score}/${hidden[hidden.length - 1].total})` : ''}`);
     L.push(`- สายพูด: ผ่านบท ${doneS.join(', ') || '—'} จาก ${SPEAK_LESSONS.length} บทที่เปิด · พูดจับเวลา ${talks.length} ครั้ง เฉลี่ย ${avgW ?? '—'} คำ`);
     L.push(`- ตรวจด้วย Claude ${real.length} ครั้ง: ประโยคที่ถูกแก้ ${real.reduce((a, r) => a + (r.check.items || []).length, 0)} · ฉบับ C1 ${c1items.length} ประโยค พูดจากความจำผ่าน ${c1items.filter((i) => i.recallPass).length} · กลวิธี C1 ที่ใช้เอง ${real.reduce((a, r) => a + (r.check.used || []).length, 0)} ครั้ง`);
+  }
+
+  /* 6.12) 4 ทักษะรายวัน (v20) */
+  {
+    const src = { attempts: d.attempts || [], c1log: d.c1log || [], submissions: d.submissions || [] };
+    const done = passes(src); const rest = new Set(d.restDays || []);
+    const list = Array.from({ length: days }, (_, i) => addDays(d.today, i - days + 1)).filter((x) => !d.dailyStart || x >= d.dailyStart).map((x) => ({ ...dayStatus(src, x, done), rest: rest.has(x) }));
+    if (list.length) {
+      section('6.12) ผ่านครบ 4 ทักษะรายวัน');
+      L.push(`- ครบ ${list.filter((x) => x.full).length} จาก ${list.length} วัน · วันพัก ${list.filter((x) => x.rest && !x.full).length} วัน`);
+      L.push(`- วันที่ผ่านแยกทักษะ: ${list[0].skills.map((s, k) => `${s.th} ${list.filter((x) => x.skills[k].passed).length}`).join(' · ')}`);
+      const focus = (d.c1log || []).filter((r) => r.kind === 'day' && !r.isMock && r.review?.focus).sort((a, b) => a.day.localeCompare(b.day)).slice(-5);
+      focus.forEach((r) => L.push(`  · ${r.day} ผ่าน ${r.passed}/4 · เรื่องที่ควรแก้: ${r.review.focus}`));
+    }
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

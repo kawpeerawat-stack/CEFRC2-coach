@@ -7,19 +7,24 @@ import { addCard } from '../vault-api.js';
 import { TOPICS, topicCoverage } from '../vocab-engine.js';
 import { vocabCard, highlighted } from '../vocab-ui.js';
 import { createSpeaker } from '../tts.js';
+import { quizPass, passes } from '../path-engine.js';
+import { LISTEN_STEPS, READ_STEPS } from '../data/daily.js';
+import { itemStepper, stepHead, renderReadStep } from '../practice-steps.js';
 
 export const title = 'Reading Lab';
 const BASE = '/reading';
-const PASS = 0.7;
 
 export async function itemList(items, base, module) {
   const latest = new Map();
-  (await getAll('attempts')).filter((a) => a.module === module).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).forEach((a) => latest.set(a.itemId, a));
+  const attempts = (await getAll('attempts')).filter((a) => a.module === module).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  attempts.forEach((a) => latest.set(a.itemId, a));
+  const kind = module === 'listening' ? 'listen' : 'read'; const steps = kind === 'listen' ? LISTEN_STEPS : READ_STEPS;
+  const done = passes({ attempts, c1log: await getAll('c1log') });
   return h('ul', { class: 'list' }, items.map((it) => {
     const last = latest.get(it.id);
-    const passed = last && last.total && last.score / last.total >= PASS;
+    const n = steps.filter((s) => done.has(`${kind}:${it.id}:${s.key}`)).length;
     return h('li', {}, h('a', { class: 'item-link', href: `#${base}/${it.id}` },
-      h('strong', { lang: 'en' }, it.title), ' ', passed && badge('ผ่านแล้ว', 'good'), h('br'),
+      h('strong', { lang: 'en' }, it.title), ' ', n === steps.length ? badge('ครบทุกขั้น', 'good') : n > 0 && badge(`ผ่าน ${n}/${steps.length} ขั้น`, 'warn'), h('br'),
       h('small', { class: 'muted' }, `ระดับ ${it.level}${it.topic ? ' · ' + (TOPICS[it.topic] || it.topic) : ''}${it.passage ? ` · ${it.passage.join(' ').trim().split(/\s+/).length} คำ` : ''} · ${it.questions.length} ข้อ · ${it.minutes} นาที${it.vocab ? ` · คำศัพท์ ${it.vocab.length} คำ` : ''}`),
       it.situation && h('div', {}, h('small', {}, it.situation)),
       last && h('div', {}, h('small', {}, `ล่าสุด: ${last.score}/${last.total}`))));
@@ -53,7 +58,8 @@ export async function render(root, params) {
   if (params.id) {
     const item = READING_ITEMS.find((x) => x.id === params.id);
     if (!item) { root.append(h('h1', {}, 'ไม่พบบทอ่านนี้'), h('a', { href: '#' + BASE }, 'กลับ')); return undefined; }
-    add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการบทอ่าน')), h('h1', { lang: 'en' }, item.title));
+    if (params.step === 'vocab') return renderReadStep(root, item);
+    add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการบทอ่าน')), h('h1', { lang: 'en' }, item.title), await itemStepper('read', item, 'quiz'), stepHead(READ_STEPS, 'quiz'));
     const body = h('div', { class: 'passage', lang: 'en' }, item.passage.map((p) => h('p', {}, p)));
     const words = item.passage.join(' ').trim().split(/\s+/).length;
     const passage = card(`บทอ่าน · ${words} คำ`, body);
@@ -63,13 +69,12 @@ export async function render(root, params) {
     const after = h('div', {}, vocabCard(item, { source: `reading:${item.id}`, speaker, voiceOpts }), phrasesCard(item));
     // หลังส่งคำตอบ: ไฮไลต์คำศัพท์ในบทอ่าน (แตะคำเพื่อดูความหมาย)
     const onSubmit = () => { const seen = new Set(); if (item.vocab?.length) body.replaceChildren(...item.passage.map((p) => highlighted(p, item.vocab, 'p', seen))); };
-    const off = renderQuiz(root, { item, module: 'reading', skill: 'reading', stimulus: passage, afterSubmit: after, onSubmit, split: true });
+    const off = renderQuiz(root, { item, module: 'reading', skill: 'reading', stimulus: passage, afterSubmit: after, onSubmit, split: true, next: { href: `#${BASE}/${item.id}/vocab`, th: 'คำศัพท์จากบทอ่าน' } });
     return () => { speaker.stop(); off(); };
   }
 
-  const latest = new Map();
-  (await getAll('attempts')).filter((a) => a.module === 'reading').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).forEach((a) => latest.set(a.itemId, a));
-  const passed = (it) => { const a = latest.get(it.id); return Boolean(a && a.total && a.score / a.total >= PASS); };
+  const attempts = (await getAll('attempts')).filter((a) => a.module === 'reading');
+  const passed = (it) => Boolean(quizPass(attempts.filter((a) => a.itemId === it.id)));
   const next = READING_ITEMS.find((it) => !passed(it));
   const levels = [...new Set(READING_ITEMS.map((x) => x.level))];
   const cover = topicCoverage(READING_ITEMS, new Set(READING_ITEMS.filter(passed).map((x) => x.id)));
@@ -104,7 +109,7 @@ export async function render(root, params) {
       field('แสดงเฉพาะหัวข้อ', topicSel)),
     lists,
     card('อ่านนอกเวลา (Extensive reading)',
-      h('p', {}, 'การอ่านปริมาณมากนอกแอปนับเป็นชั่วโมงฝึกด้วย บันทึกเวลาได้ที่หน้าแดชบอร์ด หัวข้อ "บันทึกเวลาฝึก"'),
-      h('a', { class: 'btn', href: '#/' }, 'ไปหน้าแดชบอร์ด')));
+      h('p', {}, 'การอ่านปริมาณมากนอกแอปนับเป็นชั่วโมงฝึกด้วย บันทึกเวลาได้ที่หน้า "กราฟและสถิติ" หัวข้อ "บันทึกเวลาฝึก"'),
+      h('a', { class: 'btn', href: '#/stats' }, 'ไปบันทึกเวลาฝึก')));
   return undefined;
 }

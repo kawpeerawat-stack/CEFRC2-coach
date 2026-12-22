@@ -1,30 +1,50 @@
 // Hash router: #/writing/w-b2-01  → modules/writing.js render(view, {id})
 import { h } from './ui.js';
 
-export const NAV = [
-  { href: '#/', label: 'แดชบอร์ด', icon: '🏠', primary: true },
-  { href: '#/diagnostic', label: 'วัดระดับ', icon: '🧭' },
-  { href: '#/writing', label: 'เขียน', icon: '✍️', primary: true },
-  { href: '#/lessons', label: 'บทเรียน', icon: '📚' },
-  { href: '#/short', label: 'เขียนสั้นรายวัน', icon: '✏️' },
-  { href: '#/speaking', label: 'พูด', icon: '🎙️', primary: true },
-  { href: '#/reading', label: 'อ่าน', icon: '📖' },
-  { href: '#/grammar', label: 'ไวยากรณ์', icon: '🧩' },
-  { href: '#/cambridge', label: 'Cambridge', icon: '🎓' },
-  { href: '#/listening', label: 'ฟัง', icon: '🎧' },
-  { href: '#/vault', label: 'คลัง', icon: '🗂️', primary: true },
-  { href: '#/reformulator', label: 'เกลาประโยค', icon: '🔧' },
-  { href: '#/fixer', label: 'ประโยคของฉัน', icon: '🪄' },
-  { href: '#/drill', label: 'ฝึกพูดจนผ่าน', icon: '🗣️' },
-  { href: '#/frames', label: 'Frame Lab', icon: '🧱' },
-  { href: '#/pron', label: 'ออกเสียง', icon: '🔊' },
-  { href: '#/mediation', label: 'Mediation', icon: '🔁' },
-  { href: '#/c1', label: 'ยกระดับเป็น C1', icon: '🪜' },
-  { href: '#/c1s', label: 'ยกระดับคำพูด C1', icon: '🎤' },
-  { href: '#/ielts', label: 'โหมด IELTS', icon: '🎯' },
-  { href: '#/mock', label: 'ข้อสอบจำลอง', icon: '⏱️' },
-  { href: '#/settings', label: 'ตั้งค่า', icon: '⚙️' },
+/** เมนู 5 หมวด (v20) · extra = หน้าฝึกเสริม: โหมดบังคับจะเตือนก่อนเข้าถ้าวันนี้ยังไม่ครบ 4 ทักษะ */
+export const GROUPS = [
+  { id: 'today', href: '#/', label: 'วันนี้', icon: '☀️', items: [] },
+  { id: 'learn', href: '#/hub/learn', label: 'เรียน', icon: '📚', intro: 'บทเรียนที่สอนทีละขั้น', items: [
+    { href: '#/lessons', label: 'บทเรียนพูดและเขียน', icon: '📚', desc: 'บทพูด 12 บท และบทเขียนคำ C1 เรียนทีละขั้น' },
+    { href: '#/grammar', label: 'ไวยากรณ์', icon: '🧩', desc: 'สรุปและแบบฝึกไวยากรณ์ตามระดับ' },
+    { href: '#/frames', label: 'Frame Lab', icon: '🧱', desc: 'ฝึกโครงประโยคที่ใช้บ่อย', extra: true },
+    { href: '#/c1', label: 'ยกระดับงานเขียนเป็น C1', icon: '🪜', desc: 'กลวิธีเขียน C1 จากงานของคุณครูเอง', extra: true },
+    { href: '#/c1s', label: 'ยกระดับคำพูดเป็น C1', icon: '🎤', desc: 'กลวิธีพูด C1 จากคำพูดของคุณครูเอง', extra: true },
+  ] },
+  { id: 'practice', href: '#/hub/practice', label: 'ฝึก 4 ทักษะ', tab: 'ฝึก', icon: '🎯', intro: 'ฝึกแยกทักษะ เลือกเองได้', items: [
+    { href: '#/listening', label: 'ฟัง', icon: '🎧', desc: 'ฟังจับใจความ เขียนตามคำบอก พูดตาม' },
+    { href: '#/speaking', label: 'พูดเต็มรูปแบบ', icon: '🎙️', desc: 'พูดยาวแล้วรับคะแนนตามเกณฑ์', extra: true },
+    { href: '#/pron', label: 'ออกเสียง', icon: '🔊', desc: 'ฟังและเทียบเสียงทีละคำ' },
+    { href: '#/reading', label: 'อ่าน', icon: '📖', desc: 'บทอ่านจับเวลา และคำศัพท์จากบท' },
+    { href: '#/short', label: 'เขียนสั้นรายวัน', icon: '✏️', desc: 'งาน 40–80 คำจากสถานการณ์ครู' },
+    { href: '#/writing', label: 'เขียนเต็มรูปแบบ', icon: '✍️', desc: 'งานเขียนยาวแล้วรับคะแนนตามเกณฑ์', extra: true },
+    { href: '#/fixer', label: 'ประโยคของฉัน', icon: '🪄', desc: 'ให้ AI แก้ประโยคที่พูดหรือเขียนให้เป็นธรรมชาติ' },
+    { href: '#/reformulator', label: 'เกลาประโยค', icon: '🔧', desc: 'เปลี่ยนสำนวนและระดับภาษา', extra: true },
+    { href: '#/mediation', label: 'Mediation', icon: '🔁', desc: 'ถ่ายทอดสารจากแหล่งหนึ่งไปอีกคน', extra: true },
+  ] },
+  { id: 'review', href: '#/hub/review', label: 'ทบทวน', icon: '🔄', intro: 'ทวนของเก่าก่อนลืม', items: [
+    { href: '#/drill', label: 'ฝึกพูดจนผ่าน', icon: '🗣️', desc: 'ประโยคที่ถูกนัดให้พูดซ้ำจากความจำ' },
+    { href: '#/vault', label: 'คลังวลีและข้อผิด', icon: '🗂️', desc: 'วลีที่เก็บไว้ และข้อผิดพลาดที่ทำซ้ำ' },
+  ] },
+  { id: 'exam', href: '#/hub/exam', label: 'สอบและผล', tab: 'ผล', icon: '📊', intro: 'ดูความก้าวหน้าและซ้อมสอบ', items: [
+    { href: '#/day', label: 'ผลประเมินรายวัน', icon: '📝', desc: 'วันนี้พลาดอะไร พรุ่งนี้แก้อะไร' },
+    { href: '#/stats', label: 'กราฟและสถิติ', icon: '📈', desc: 'ชั่วโมงสะสม ระดับรายทักษะ บันทึกผลสอบ' },
+    { href: '#/diagnostic', label: 'วัดระดับ', icon: '🧭', desc: 'ประเมินตนเองตาม Can-do' },
+    { href: '#/ielts', label: 'โหมด IELTS', icon: '🎯', desc: 'ซ้อมตามรูปแบบ IELTS', extra: true },
+    { href: '#/cambridge', label: 'Cambridge', icon: '🎓', desc: 'ซ้อมตามรูปแบบ B2 First ขึ้นไป', extra: true },
+    { href: '#/mock', label: 'ข้อสอบจำลอง', icon: '⏱️', desc: 'ทำทั้งชุดแบบจับเวลา', extra: true },
+  ] },
 ];
+const SETTINGS = { href: '#/settings', label: 'ตั้งค่า', icon: '⚙️' };
+/** ทุกหน้าเรียงตามหมวด (หน้าเมนูรวม) */
+export const NAV = [...GROUPS.flatMap((g) => (g.items.length ? g.items : [g])), SETTINGS];
+export const EXTRA = new Set(NAV.filter((n) => n.extra).map((n) => n.href.slice(2)));
+const sectionOf = (path) => path.split('/')[1] || '';
+export const groupOf = (path) => { const s = sectionOf(path); if (s === 'hub') return GROUPS.find((g) => g.id === path.split('/')[2]); return s === '' ? GROUPS[0] : GROUPS.find((g) => g.items.some((n) => n.href === '#/' + s)); };
+
+let guard = null;
+/** fn(path) → Node ที่แสดงแทนหน้านั้น หรือ null = เข้าได้ */
+export const setGuard = (fn) => { guard = fn; };
 
 const routes = [];
 let mainEl;
@@ -43,10 +63,14 @@ export const currentPath = () => (location.hash.replace(/^#/, '') || '/').split(
 export const refresh = () => handle(false);
 
 function markActive(path) {
-  const section = '#/' + (path.split('/')[1] || '');
+  const section = '#/' + sectionOf(path); const g = groupOf(path);
+  const side = document.getElementById('sidenav');
+  if (side && side.dataset.group !== (g?.id || '')) { side.dataset.group = g?.id || ''; drawSide(g); }
   document.querySelectorAll('#sidenav a, #tabbar a').forEach((a) => {
-    const on = a.getAttribute('href') === section;
+    const href = a.getAttribute('href');
+    const on = href === section || (href === g?.href && (a.closest('#tabbar') || path.startsWith('/hub/')));
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    a.classList.toggle('in', href === g?.href);
   });
 }
 
@@ -67,10 +91,13 @@ async function handle(moveFocus = true) {
     if (m) { found = { mod: r.mod, params: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])) }; break; }
   }
   if (!found) {
-    view.append(h('h1', {}, 'ไม่พบหน้านี้'), h('p', {}, h('a', { href: '#/' }, 'กลับหน้าแดชบอร์ด')));
+    view.append(h('h1', {}, 'ไม่พบหน้านี้'), h('p', {}, h('a', { href: '#/' }, 'กลับหน้าวันนี้')));
     return;
   }
   try {
+    const block = await guard?.(path);
+    if (my !== token) return;
+    if (block) { view.append(block); document.title = 'C2 Coach'; return; }
     const c = await found.mod.render(view, found.params);
     if (my !== token) { if (typeof c === 'function') c(); return; }
     cleanup = c;
@@ -88,10 +115,13 @@ export function startRouter(main) {
   handle(false);
 }
 
+const item = (n, cls = '') => h('a', { href: n.href, class: cls }, h('span', { class: 'ico', 'aria-hidden': 'true' }, n.icon), h('span', {}, n.label));
+function drawSide(active) {
+  document.getElementById('sidenav').replaceChildren(
+    ...GROUPS.flatMap((g) => [item(g, 'grp'), ...(g === active && g.items.length ? [h('div', { class: 'sub' }, g.items.map((n) => item(n)))] : [])]),
+    h('div', { class: 'side-end' }, item(SETTINGS)));
+}
 export function buildNav() {
-  const item = (n) => h('a', { href: n.href }, h('span', { class: 'ico', 'aria-hidden': 'true' }, n.icon), h('span', {}, n.label));
-  document.getElementById('sidenav').replaceChildren(...NAV.map(item));
-  document.getElementById('tabbar').replaceChildren(
-    ...NAV.filter((n) => n.primary).map(item),
-    item({ href: '#/menu', label: 'เมนู', icon: '☰' }));
+  drawSide(null);
+  document.getElementById('tabbar').replaceChildren(...GROUPS.map((g) => item({ ...g, label: g.tab || g.label })));
 }
