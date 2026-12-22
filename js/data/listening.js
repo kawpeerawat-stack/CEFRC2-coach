@@ -1,7 +1,11 @@
 // คลังแบบฝึกฟัง — รายการหนึ่งใช้ได้ 2 แบบ:
 //   audioUrl : ลิงก์ไฟล์เสียงจริง (แนะนำ — เพิ่มในเฟส 2)
 //   ttsScript: บทพูดที่ให้เบราว์เซอร์อ่านด้วยเสียงสังเคราะห์ (ใช้ทดสอบโครงเท่านั้น)
-export const LISTENING_ITEMS = [
+import { LISTENING_MORE } from './listening2.js';
+import { BASE_EXTRA } from './vocab-base.js';
+import { withExtra, sortByLevel, shuffleQuestions } from '../vocab-engine.js';
+// v15: เพิ่มบทสนทนาหลายผู้พูด (speakers + lines) — เล่นทีละบรรทัด ผู้พูดแต่ละคนได้เสียงต่างกัน
+const BASE_ITEMS = [
   { id: 'l-b2-01', level: 'B2', title: 'Staff briefing: the new timetable', minutes: 6,
     ttsScript: 'Good morning, everyone, and thanks for coming to this short briefing. As you know, the school is trialling a new timetable from next term. The main change is that lessons will run for fifty minutes rather than an hour, which frees up a thirty-minute slot at the end of each day. I should stress that this slot is not free time. Three days a week it will be used for supervised reading, and on the remaining two, for small-group support in maths and English. A few colleagues have asked whether shorter lessons mean covering less material. Honestly, we don\'t know yet. Schools that have tried this report that students stay more focused, but the evidence is mixed, so we\'ll review the results after one term before deciding whether to continue. If you have concerns, please raise them with your head of department by Friday.',
     questions: [
@@ -11,3 +15,5 @@ export const LISTENING_ITEMS = [
       { id: 'q4', tag: 'detail', stem: 'What will happen after one term?', options: ['The new timetable becomes permanent.', 'The results will be reviewed before a decision is made.', 'Lessons will return to one hour.', 'Parents will be asked to vote.'], answer: 1, explanation: '"we\'ll review the results after one term before deciding whether to continue"' },
     ] },
 ];
+
+export const LISTENING_ITEMS = sortByLevel([...withExtra(BASE_ITEMS, BASE_EXTRA), ...LISTENING_MORE.map(shuffleQuestions)]);

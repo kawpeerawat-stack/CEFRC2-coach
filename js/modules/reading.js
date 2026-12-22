@@ -1,9 +1,12 @@
 // โมดูล 5a — Reading Lab (จับเวลา + ตรวจด้วยเฉลยในเครื่อง + เก็บวลีเข้าคลัง)
-import { h, card, add, btn, badge, field, toast } from '../ui.js';
-import { getAll } from '../db.js';
+import { h, card, add, btn, badge, field, toast, select } from '../ui.js';
+import { getAll, getSetting } from '../db.js';
 import { READING_ITEMS } from '../data/reading.js';
 import { renderQuiz } from '../quiz.js';
 import { addCard } from '../vault-api.js';
+import { TOPICS, topicCoverage } from '../vocab-engine.js';
+import { vocabCard, highlighted } from '../vocab-ui.js';
+import { createSpeaker } from '../tts.js';
 
 export const title = 'Reading Lab';
 const BASE = '/reading';
@@ -17,7 +20,8 @@ export async function itemList(items, base, module) {
     const passed = last && last.total && last.score / last.total >= PASS;
     return h('li', {}, h('a', { class: 'item-link', href: `#${base}/${it.id}` },
       h('strong', { lang: 'en' }, it.title), ' ', passed && badge('ผ่านแล้ว', 'good'), h('br'),
-      h('small', { class: 'muted' }, `ระดับ ${it.level} · ${it.questions.length} ข้อ · ${it.minutes} นาที`),
+      h('small', { class: 'muted' }, `ระดับ ${it.level}${it.topic ? ' · ' + (TOPICS[it.topic] || it.topic) : ''} · ${it.questions.length} ข้อ · ${it.minutes} นาที${it.vocab ? ` · คำศัพท์ ${it.vocab.length} คำ` : ''}`),
+      it.situation && h('div', {}, h('small', {}, it.situation)),
       last && h('div', {}, h('small', {}, `ล่าสุด: ${last.score}/${last.total}`))));
   }));
 }
@@ -50,8 +54,16 @@ export async function render(root, params) {
     const item = READING_ITEMS.find((x) => x.id === params.id);
     if (!item) { root.append(h('h1', {}, 'ไม่พบบทอ่านนี้'), h('a', { href: '#' + BASE }, 'กลับ')); return undefined; }
     add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการบทอ่าน')), h('h1', { lang: 'en' }, item.title));
-    const passage = card('บทอ่าน', h('div', { class: 'passage', lang: 'en' }, item.passage.map((p) => h('p', {}, p))));
-    return renderQuiz(root, { item, module: 'reading', skill: 'reading', stimulus: passage, afterSubmit: phrasesCard(item) });
+    const body = h('div', { class: 'passage', lang: 'en' }, item.passage.map((p) => h('p', {}, p)));
+    const passage = card('บทอ่าน', body);
+    const speaker = createSpeaker();
+    const accent = await getSetting('pronAccent', 'en-GB');
+    const voiceOpts = { accent, voiceName: (await getSetting('pronVoices', {}))[accent] || '' };
+    const after = h('div', {}, vocabCard(item, { source: `reading:${item.id}`, speaker, voiceOpts }), phrasesCard(item));
+    // หลังส่งคำตอบ: ไฮไลต์คำศัพท์ในบทอ่าน (แตะคำเพื่อดูความหมาย)
+    const onSubmit = () => { const seen = new Set(); if (item.vocab?.length) body.replaceChildren(...item.passage.map((p) => highlighted(p, item.vocab, 'p', seen))); };
+    const off = renderQuiz(root, { item, module: 'reading', skill: 'reading', stimulus: passage, afterSubmit: after, onSubmit });
+    return () => { speaker.stop(); off(); };
   }
 
   const latest = new Map();
@@ -59,6 +71,17 @@ export async function render(root, params) {
   const passed = (it) => { const a = latest.get(it.id); return Boolean(a && a.total && a.score / a.total >= PASS); };
   const next = READING_ITEMS.find((it) => !passed(it));
   const levels = [...new Set(READING_ITEMS.map((x) => x.level))];
+  const cover = topicCoverage(READING_ITEMS, new Set(READING_ITEMS.filter(passed).map((x) => x.id)));
+  const topicSel = select([['', `ทุกหัวข้อ (${READING_ITEMS.length} บท)`], ...cover.map((c) => [c.topic, `${c.th} (${c.total})`])], '', { 'aria-label': 'กรองตามหัวข้อ' });
+  const lists = h('div');
+  const drawLists = async () => {
+    const pick = READING_ITEMS.filter((x) => !topicSel.value || x.topic === topicSel.value);
+    lists.replaceChildren(...await Promise.all(levels.filter((lv) => pick.some((x) => x.level === lv))
+      .map(async (lv) => card(`ระดับ ${lv}`, await itemList(pick.filter((x) => x.level === lv), BASE, 'reading')))));
+  };
+  topicSel.addEventListener('change', drawLists);
+  await drawLists();
+  const totalVocab = READING_ITEMS.reduce((a, x) => a + (x.vocab?.length || 0), 0);
 
   add(root,
     h('h1', {}, 'Reading Lab'),
@@ -72,9 +95,13 @@ export async function render(root, params) {
         h('ol', {},
           h('li', {}, 'ทำแบบจับเวลา 1 รอบ โดยไม่เปิดพจนานุกรม'),
           h('li', {}, 'ดูเฉลยและเหตุผล ข้อที่ผิดให้กลับไปหาประโยคในบทอ่านที่เป็นหลักฐาน'),
-          h('li', {}, 'อ่านทวนโดยไม่จับเวลา แล้วเก็บวลี 1–2 วลีที่อยากใช้เข้าคลัง'),
+          h('li', {}, 'ดูคำศัพท์ B1–C2 ที่ดึงออกมาให้ (แตะคำที่ไฮไลต์ในบทเพื่อดูความหมาย) แล้วส่งคำที่ยังไม่คล่องเข้าคลัง'),
           h('li', {}, 'อีก 2–3 วันต่อมา อ่านซ้ำเร็ว ๆ เพื่อดูว่าจำวลีได้หรือไม่')))),
-    ...await Promise.all(levels.map(async (lv) => card(`ระดับ ${lv}`, await itemList(READING_ITEMS.filter((x) => x.level === lv), BASE, 'reading')))),
+    card('หัวข้อในคลัง',
+      h('p', { class: 'muted' }, `${READING_ITEMS.length} บท ${cover.length} หัวข้อ · คำศัพท์ B1–C2 รวม ${totalVocab} คำ แสดงหลังส่งคำตอบ`),
+      h('ul', { class: 'chips', 'aria-label': 'ความครอบคลุมหัวข้อ' }, cover.map((c) => h('li', { class: 'chip', 'data-topic': c.topic }, `${c.th} ${c.passed}/${c.total}`))),
+      field('แสดงเฉพาะหัวข้อ', topicSel)),
+    lists,
     card('อ่านนอกเวลา (Extensive reading)',
       h('p', {}, 'การอ่านปริมาณมากนอกแอปนับเป็นชั่วโมงฝึกด้วย บันทึกเวลาได้ที่หน้าแดชบอร์ด หัวข้อ "บันทึกเวลาฝึก"'),
       h('a', { class: 'btn', href: '#/' }, 'ไปหน้าแดชบอร์ด')));

@@ -7,10 +7,10 @@ import { logSession } from './sessions.js';
 const TAGS = { detail: 'รายละเอียด', inference: 'อนุมาน', purpose: 'จุดประสงค์', tone: 'น้ำเสียง', vocab: 'คำศัพท์', main: 'ใจความหลัก', tfng: 'True / False / Not Given', reference: 'คำอ้างอิง' };
 
 /**
- * @param opts { item, module, skill, stimulus: Node (บทอ่านหรือเครื่องเล่นเสียง), afterSubmit?: Node }
+ * @param opts { item, module, skill, stimulus: Node (บทอ่านหรือเครื่องเล่นเสียง), afterSubmit?: Node, onSubmit?: ({score,total}) => void }
  * @returns cleanup function
  */
-export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit }) {
+export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit, onSubmit }) {
   const timer = createTimer({ mode: 'down', seconds: item.minutes * 60, onEnd: () => toast('หมดเวลาแล้ว ส่งคำตอบได้เลย') });
   const result = h('div', { role: 'status' });
   const stage = h('div');
@@ -49,6 +49,7 @@ export function renderQuiz(root, { item, module, skill, stimulus, afterSubmit })
         h('p', { class: 'headline' }, `${score}/${total} ข้อ (${Math.round(score / total * 100)}%)`),
         h('p', { class: 'muted' }, `ข้อสอบระดับ ${item.level} · ถือว่าผ่านระดับนี้เมื่อได้ 70% ขึ้นไป`),
         afterSubmit));
+      onSubmit?.({ score, total });
       result.scrollIntoView({ block: 'nearest' });
     }, 'primary');
 

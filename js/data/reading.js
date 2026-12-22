@@ -2,8 +2,12 @@
 // tag: detail | inference | purpose | tone | vocab | main | tfng | reference
 // phrases: วลีเด่นของบทอ่าน ให้กดส่งเข้า "คลัง" ได้หลังทำแบบฝึก
 // ข้อ tfng ตัวเลือกคือ True / False / Not Given เสมอ
+import { READING_MORE_A } from './reading2.js';
+import { READING_MORE_B } from './reading3.js';
+import { BASE_EXTRA } from './vocab-base.js';
+import { withExtra, sortByLevel, shuffleQuestions } from '../vocab-engine.js';
 const TFNG = ['True', 'False', 'Not Given'];
-export const READING_ITEMS = [
+const BASE_ITEMS = [
   // ───────── B1 ─────────
   { id: 'r-b1-01', level: 'B1', title: 'A garden at school', minutes: 10,
     phrases: [
@@ -152,3 +156,6 @@ export const READING_ITEMS = [
       { id: 'q6', tag: 'purpose', stem: 'Which statement best sums up the writer\'s conclusion?', options: ['Feedback is overrated and should be reduced.', 'Feedback is valuable only when the learner acts on it.', 'Feedback is a gift from teacher to learner.', 'Grades are the most useful form of feedback.'], answer: 1, explanation: 'feedback "earns its reputation only when that work is actually done"' },
     ] },
 ];
+
+// v15: รวมคลังเดิม (เติม topic/vocab) กับบทอ่านชุดใหม่ เรียงจาก B1 ถึง C2
+export const READING_ITEMS = sortByLevel([...withExtra(BASE_ITEMS, BASE_EXTRA), ...[...READING_MORE_A, ...READING_MORE_B].map(shuffleQuestions)]);

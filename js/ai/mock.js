@@ -128,6 +128,10 @@ export async function generate({ kind, payload }) {
     // โหมดจำลองไม่แต่ง IPA ขึ้นมาเอง (IPA ปลอมจะสอนเสียงผิด) — คืนผลว่าง แล้วหน้าจอจะบอกให้เชื่อมต่อ Claude
     return { chunks: [], words: [], sentenceStress: [], linking: [], traps: [], intonation: '', isMockResult: true };
   }
+  if (kind === 'wordgloss') {
+    // โหมดจำลองไม่แต่งความหมายขึ้นเอง (ความหมายปลอมจะสอนผิด) — คืนค่าว่าง หน้าจอจะบอกให้เชื่อมต่อ Claude
+    return { headword: payload.phrase || '', meaning_th: '', pos: '', cefr: '', note_th: '', collocations: [], example: '' };
+  }
   if (kind === 'shortcheck') {
     // จำลอง: ถือว่าครบทุกประเด็นถ้ายาวพอ และยกคำแรก ๆ ของงานเป็นหลักฐาน (ไม่ได้อ่านจริง)
     const words = String(payload.text || '').trim().split(/\s+/).filter(Boolean);

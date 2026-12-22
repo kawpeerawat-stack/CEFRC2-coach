@@ -12,7 +12,7 @@ export function createSpeaker({ synth = globalThis.speechSynthesis, Utter = glob
   const voices = () => { try { return synth?.getVoices?.() || []; } catch { return []; } };
 
   /** พูดหนึ่งข้อความโดยไม่ตัดเสียงเดิม คืน true เมื่อพูดจบเอง */
-  function once(text, { accent = 'en-GB', voiceName = '', rate = RATE_NORMAL } = {}) {
+  function once(text, { accent = 'en-GB', voiceName = '', rate = RATE_NORMAL, pitch = 1 } = {}) {
     return new Promise((resolve) => {
       let guard = null; let done = false;
       const finish = (ok) => { if (done) return; done = true; clearTimeout(guard); resolve(ok); };
@@ -21,6 +21,7 @@ export function createSpeaker({ synth = globalThis.speechSynthesis, Utter = glob
       if (v) u.voice = v;
       u.lang = v?.lang || accent;
       u.rate = rate;
+      if (pitch !== 1) u.pitch = pitch;
       u.onend = () => finish(true);
       u.onerror = () => finish(false);
       guard = setTimeout(() => finish(false), Math.max(5000, (String(text).length * 130) / rate + 3000));   // บางเบราว์เซอร์ไม่ยิง onend
@@ -40,7 +41,8 @@ export function createSpeaker({ synth = globalThis.speechSynthesis, Utter = glob
     return once(text, opts);
   }
 
-  /** พูดเป็นชุด [{ text, rate? }] เว้น gapMs; onItem(i) เรียกก่อนเริ่มแต่ละข้อ; หยุดกลางทางเมื่อ stop()/เริ่มใหม่ */
+  /** พูดเป็นชุด [{ text, rate?, accent?, voiceName?, pitch? }] เว้น gapMs; onItem(i) เรียกก่อนเริ่มแต่ละข้อ; หยุดกลางทางเมื่อ stop()/เริ่มใหม่
+   *  (accent/voiceName รายบรรทัดใช้ให้ผู้พูดแต่ละคนในบทสนทนามีเสียงต่างกัน) */
   async function sequence(items, opts = {}, gapMs = 500, onItem) {
     if (!supported) return false;
     const my = ++run;
@@ -49,7 +51,8 @@ export function createSpeaker({ synth = globalThis.speechSynthesis, Utter = glob
     for (let i = 0; i < items.length; i++) {
       if (my !== run) return false;
       onItem?.(i);
-      const ok = await once(items[i].text, { ...opts, ...(items[i].rate ? { rate: items[i].rate } : {}) });
+      const it = items[i];
+      const ok = await once(it.text, { ...opts, ...(it.rate ? { rate: it.rate } : {}), ...(it.accent ? { accent: it.accent } : {}), ...(it.voiceName ? { voiceName: it.voiceName } : {}), ...(it.pitch ? { pitch: it.pitch } : {}) });
       if (my !== run || !ok) return false;
       if (i < items.length - 1) { await sleep(gapMs); }
     }

@@ -1,7 +1,9 @@
 // โมดูล 5b — Listening Lab: แบบฝึกจับเวลา + ปรับความเร็ว + บันทึกชั่วโมงฟังนอกเวลา
-import { h, card, btn, field, select, notice, toast, add, fill, fmtNum } from '../ui.js';
+import { h, card, btn, field, select, toast, add, fmtNum } from '../ui.js';
 import { getAll, del } from '../db.js';
-import { loadConfig } from '../config.js';
+import { createSpeaker, RATE_SLOW } from '../tts.js';
+import { assignVoices, lineSequence, topicCoverage } from '../vocab-engine.js';
+import { vocabCard, highlighted } from '../vocab-ui.js';
 import { LISTENING_ITEMS } from '../data/listening.js';
 import { renderQuiz } from '../quiz.js';
 import { itemList } from './reading.js';
@@ -11,32 +13,62 @@ import { refresh } from '../router.js';
 
 export const title = 'Listening Lab';
 const BASE = '/listening';
-const SPEEDS = [['0.75', '0.75×'], ['1', '1× (ปกติ)'], ['1.25', '1.25×']];
+const SPEEDS = [['0.75', '0.75×'], ['0.9', '0.9×'], ['1', '1× (ปกติ)'], ['1.15', '1.15×']];
 
-/** เครื่องเล่น: ใช้ไฟล์เสียงถ้ามี audioUrl ไม่เช่นนั้นใช้เสียงสังเคราะห์ของเบราว์เซอร์ */
-function player(item, lang) {
+/** เครื่องเล่น: ใช้ไฟล์เสียงถ้ามี audioUrl ไม่เช่นนั้นใช้เสียงสังเคราะห์ของเครื่อง
+ *  บทสนทนา (lines) เล่นทีละบรรทัด ผู้พูดแต่ละคนได้เสียงต่างกันเท่าที่เครื่องมี */
+function player(item, speaker) {
   const speed = select(SPEEDS, '1');
   if (item.audioUrl) {
     const audio = h('audio', { controls: true, src: item.audioUrl, style: 'width:100%' });
     speed.addEventListener('change', () => { audio.playbackRate = Number(speed.value); });
-    return { el: card('เสียง', audio, field('ความเร็ว', speed)), stop: () => audio.pause() };
+    return { el: card('เสียง', audio, field('ความเร็ว', speed)), stop: () => audio.pause(), voiceMap: () => ({}) };
   }
-  const synth = window.speechSynthesis;
-  const play = btn('▶ เล่นเสียง', () => {
-    if (!synth) { toast('เบราว์เซอร์นี้ไม่มีเสียงสังเคราะห์'); return; }
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(item.ttsScript);
-    u.lang = lang;
-    u.rate = Number(speed.value);
-    synth.speak(u);
+  const speakers = item.speakers || { A: { name: 'Speaker', accent: 'en-GB' } };
+  let map = assignVoices(speakers, speaker.voices());
+  const cast = h('ul', { class: 'list cast' });
+  const drawCast = () => cast.replaceChildren(...Object.entries(speakers).map(([code, sp]) => h('li', { 'data-sp': code },
+    h('strong', { lang: 'en' }, sp.name), ` · สำเนียง${sp.accent === 'en-US' ? 'อเมริกัน' : 'อังกฤษ'}`,
+    h('small', { class: 'muted' }, map[code]?.voiceName ? ` · เสียง ${map[code].voiceName}${map[code].pitch !== 1 ? ' (ปรับระดับเสียง)' : ''}` : ''))));
+  drawCast();
+  const offVoices = speaker.onVoicesChanged(() => { map = assignVoices(speakers, speaker.voices()); drawCast(); });
+  const status = h('p', { class: 'muted', role: 'status' }, 'ยังไม่ได้เล่น');
+  let plays = 0;
+  const play = btn('▶ เล่นเสียง', async () => {
+    if (!speaker.supported) { toast('เบราว์เซอร์นี้ไม่มีเสียงสังเคราะห์'); return; }
+    plays += 1;
+    const seq = lineSequence(item, map, Number(speed.value));
+    const who = (i) => (item.lines ? speakers[item.lines[i].sp]?.name || '' : '');
+    const done = await speaker.sequence(seq, { accent: 'en-GB' }, 450, (i) => { status.textContent = `รอบที่ ${plays} · ${who(i) ? `กำลังพูด: ${who(i)} · ` : ''}ช่วง ${i + 1}/${seq.length}`; });
+    if (done) status.textContent = `ฟังจบรอบที่ ${plays} — ข้อสอบจริงมักได้ฟัง 1–2 รอบ`;
   }, 'primary');
   return {
     el: card('เสียง',
-      notice('', 'รายการนี้ใช้เสียงสังเคราะห์ของเบราว์เซอร์เพื่อทดสอบโครงเท่านั้น เฟส 2 จะเปลี่ยนเป็นไฟล์เสียงจริง'),
-      h('div', { class: 'row' }, play, btn('■ หยุด', () => synth?.cancel())),
+      item.situation && h('p', {}, h('strong', {}, 'สถานการณ์: '), item.situation),
+      h('p', { class: 'muted' }, 'เสียงสังเคราะห์ของเครื่อง (ไม่ใช่เสียงคนจริง) ผู้พูดแต่ละคนได้เสียงต่างกันถ้าเครื่องมีเสียงภาษาอังกฤษหลายเสียง'),
+      h('details', {}, h('summary', {}, 'ผู้พูดในบทนี้'), cast),
+      h('div', { class: 'row' }, play, btn('■ หยุด', () => { speaker.stop(); status.textContent = 'หยุดแล้ว'; })),
+      status,
       field('ความเร็ว', speed, 'เปลี่ยนความเร็วแล้วกดเล่นใหม่')),
-    stop: () => synth?.cancel(),
+    stop: () => { speaker.stop(); offVoices(); },
+    voiceMap: () => map,
   };
+}
+
+/** transcript หลังส่งคำตอบ: แยกผู้พูด ไฮไลต์คำศัพท์ ฟังซ้ำทีละบรรทัด (ปกติ/ช้า) */
+function transcript(item, speaker, voiceMap) {
+  const lines = item.lines || [{ sp: '', text: item.ttsScript || '' }];
+  const name = (sp) => item.speakers?.[sp]?.name || '';
+  const seen = new Set();
+  const say = (l, rate) => speaker.supported ? speaker.say(l.text, { accent: 'en-GB', ...(voiceMap()[l.sp] || {}), rate }) : toast('เครื่องนี้ไม่มีเสียงอ่าน');
+  return card('Transcript (ไฮไลต์คำศัพท์ แตะคำเพื่อดูความหมาย)',
+    h('ol', { class: 'transcript' }, lines.map((l, i) => h('li', { 'data-sp': l.sp },
+      name(l.sp) && h('strong', { lang: 'en' }, name(l.sp) + ': '),
+      highlighted(l.text, item.vocab || [], 'span', seen),
+      h('div', { class: 'row' },
+        btn('🔊', () => say(l, 1), 'small', { 'aria-label': `ฟังบรรทัด ${i + 1}` }),
+        btn('ช้า', () => say(l, RATE_SLOW), 'small', { 'aria-label': `ฟังบรรทัด ${i + 1} แบบช้า` }))))),
+    h('p', { class: 'muted' }, 'ฝึกต่อ: ฟังทีละบรรทัดแล้วพูดตาม (shadowing) โดยเลียนจังหวะและการเน้นคำ'));
 }
 
 function ownAudio() {
@@ -83,20 +115,37 @@ async function extensiveLog() {
 }
 
 export async function render(root, params) {
-  const cfg = await loadConfig();
   if (params.id) {
     const item = LISTENING_ITEMS.find((x) => x.id === params.id);
-    if (!item) { root.append(h('h1', {}, 'ไม่พบรายการนี้'), h('a', { href: '#' + BASE }, 'กลับ')); return; }
+    if (!item) { root.append(h('h1', {}, 'ไม่พบรายการนี้'), h('a', { href: '#' + BASE }, 'กลับ')); return undefined; }
     add(root, h('p', {}, h('a', { href: '#' + BASE }, '← กลับไปรายการแบบฝึกฟัง')), h('h1', { lang: 'en' }, item.title));
-    const p = player(item, cfg.speechLang);
-    const script = item.ttsScript && h('details', {}, h('summary', {}, 'ดู transcript'), h('p', { lang: 'en', class: 'en' }, item.ttsScript));
-    const off = renderQuiz(root, { item, module: 'listening', skill: 'listening', stimulus: p.el, afterSubmit: script });
+    const speaker = createSpeaker();
+    const p = player(item, speaker);
+    const after = h('div', {},
+      (item.lines || item.ttsScript) && transcript(item, speaker, p.voiceMap),
+      vocabCard(item, { source: `listening:${item.id}`, speaker, voiceOpts: { accent: 'en-GB' } }));
+    const off = renderQuiz(root, { item, module: 'listening', skill: 'listening', stimulus: p.el, afterSubmit: after, onSubmit: () => speaker.stop() });
     return () => { p.stop(); off(); };
   }
+  const latest = new Map();
+  (await getAll('attempts')).filter((a) => a.module === 'listening').forEach((a) => { const o = latest.get(a.itemId); if (!o || o.createdAt < a.createdAt) latest.set(a.itemId, a); });
+  const passedIds = new Set([...latest.values()].filter((a) => a.total && a.score / a.total >= 0.7).map((a) => a.itemId));
+  const cover = topicCoverage(LISTENING_ITEMS, passedIds);
+  const levels = [...new Set(LISTENING_ITEMS.map((x) => x.level))];
   add(root,
     h('h1', {}, 'Listening Lab'),
-    h('p', { class: 'muted' }, 'แบบฝึกจับเวลา ปรับความเร็วได้ และบันทึกชั่วโมงฟังนอกเวลา'),
-    card('แบบฝึกฟังจับเวลา', await itemList(LISTENING_ITEMS, BASE, 'listening')),
+    h('p', { class: 'muted' }, 'แบบฝึกจับเวลาหลายสถานการณ์ (โทรศัพท์ ประกาศ สัมภาษณ์ บรรยาย อภิปราย) ปรับความเร็วได้ หลังส่งคำตอบดู transcript และคำศัพท์ B1–C2 ในบริบท'),
+    card('สถานการณ์ในคลัง',
+      h('p', { class: 'muted' }, `${LISTENING_ITEMS.length} รายการ ${cover.length} หัวข้อ`),
+      h('ul', { class: 'chips', 'aria-label': 'ความครอบคลุมหัวข้อ' }, cover.map((c) => h('li', { class: 'chip', 'data-topic': c.topic }, `${c.th} ${c.passed}/${c.total}`))),
+      h('details', {}, h('summary', {}, 'วิธีฟังให้ได้คำศัพท์'),
+        h('ol', {},
+          h('li', {}, 'อ่านสถานการณ์และคำถามก่อน แล้วฟัง 1–2 รอบ (เหมือนข้อสอบ) โดยไม่ดู transcript'),
+          h('li', {}, 'ส่งคำตอบ แล้วเปิด transcript ฟังทีละบรรทัดตรงที่ตอบผิด'),
+          h('li', {}, 'ดูคำศัพท์ที่ไฮไลต์ ฟังประโยคจริงของคำนั้น แล้วส่งคำที่ยังไม่คล่องเข้าคลัง'),
+          h('li', {}, 'อีก 2–3 วัน ฟังซ้ำโดยไม่ดูบท ดูว่าจับคำเหล่านั้นได้หรือยัง')))),
+    ...await Promise.all(levels.map(async (lv) => card(`ระดับ ${lv}`, await itemList(LISTENING_ITEMS.filter((x) => x.level === lv), BASE, 'listening')))),
     ownAudio(),
     await extensiveLog());
+  return undefined;
 }
