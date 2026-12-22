@@ -18,7 +18,7 @@ import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
-export const APP_VERSION = 'v20';
+export const APP_VERSION = 'v21';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;
@@ -208,8 +208,8 @@ export function buildReport(d) {
     section('6.11) บทเรียน');
     const pos = speakPosition(lr, SPEAK_LESSONS, SPEAK_STEPS, opts);
     L.push(`- ตำแหน่งสายพูด: ${pos.lesson ? `บท ${pos.lesson.no}/${SPEAK_LESSONS.length} ขั้น ${pos.step.no}/${SPEAK_STEPS.length} (${pos.step.th})` : 'ครบทุกบท'} · ผ่านแล้ว ${pos.doneSteps}/${pos.totalSteps} ขั้น · ข้ามไว้ ${pos.per.reduce((a, x) => a + x.steps.filter((s) => s.state === 'skipped').length, 0)} ขั้น`);
-    L.push(`- สายเขียน: ผ่านบท ${doneW.join(', ') || '—'} จาก ${WRITE_LESSONS.length} บทที่เปิด · ฝึกแบบซ่อนคลังคำ ${hidden.length} รอบ${hidden.length ? ` (ล่าสุด ${hidden[hidden.length - 1].score}/${hidden[hidden.length - 1].total})` : ''}`);
-    L.push(`- สายพูด: ผ่านบท ${doneS.join(', ') || '—'} จาก ${SPEAK_LESSONS.length} บทที่เปิด · พูดจับเวลา ${talks.length} ครั้ง เฉลี่ย ${avgW ?? '—'} คำ`);
+    L.push(`- สายเขียน: ผ่านบท ${doneW.join(', ') || '—'} จาก ${WRITE_LESSONS.length} บท · ฝึกแบบซ่อนคลังคำ ${hidden.length} รอบ${hidden.length ? ` (ล่าสุด ${hidden[hidden.length - 1].score}/${hidden[hidden.length - 1].total})` : ''}`);
+    L.push(`- สายพูด: ผ่านบท ${doneS.join(', ') || '—'} จาก ${SPEAK_LESSONS.length} บท · พูดจับเวลา ${talks.length} ครั้ง เฉลี่ย ${avgW ?? '—'} คำ`);
     L.push(`- ตรวจด้วย Claude ${real.length} ครั้ง: ประโยคที่ถูกแก้ ${real.reduce((a, r) => a + (r.check.items || []).length, 0)} · ฉบับ C1 ${c1items.length} ประโยค พูดจากความจำผ่าน ${c1items.filter((i) => i.recallPass).length} · กลวิธี C1 ที่ใช้เอง ${real.reduce((a, r) => a + (r.check.used || []).length, 0)} ครั้ง`);
   }
 

@@ -17,8 +17,9 @@ const IRREG = {
   rise: ['rose', 'risen', 'rising'], fall: ['fell', 'fallen'], cut: ['cutting'], lead: ['led', 'leading'], drop: ['dropped', 'dropping'],
   put: ['putting'], make: ['made', 'making'], get: ['got', 'gotten', 'getting'], take: ['took', 'taken', 'taking'], give: ['gave', 'given', 'giving'],
   analyse: ['analyze', 'analyzes', 'analyzed', 'analyzing'], plan: ['planned', 'planning'], stop: ['stopped', 'stopping'],
+  do: ['did', 'done', 'doing'], pay: ['paid', 'paying'], be: ['is', 'are', 'was', 'were', 'am', 'been', 'being'],
 };
-const NO_REGULAR_PAST = new Set(['rise', 'fall', 'cut', 'lead', 'drop', 'put', 'make', 'get', 'take', 'give', 'plan', 'stop']);
+const NO_REGULAR_PAST = new Set(['rise', 'fall', 'cut', 'lead', 'drop', 'put', 'make', 'get', 'take', 'give', 'plan', 'stop', 'do', 'pay', 'be']);
 
 /** รูปทั้งหมดของกริยา/วลีกริยา: เติมที่คำแรก (lead to → leads to, led to, leading to) */
 export function forms(phrase) {
@@ -54,11 +55,50 @@ export function hasPhrase(text, phrase) {
 /** ใช้คำนี้ในรูปใดรูปหนึ่งหรือไม่ — คืนรูปที่พบ หรือ '' */
 export const usedForm = (text, lemma) => forms(lemma).find((f) => hasPhrase(text, f)) || '';
 
+/* วลีของบท 5–12 (v21) ไม่ใช่กริยาคำเดียว: คำขยายแทรกได้ (make a real effort) คำนามเป็นพหูพจน์ได้ (rises in) และรับรูปย่อ (I'd, there's) */
+const ARTICLES = new Set(['a', 'an', 'the']);
+const expand = (s) => normText(s).replace(/\b(there|it|that)'s\b/g, '$1 is').replace(/\bi'd\b/g, 'i would').replace(/\bi'm\b/g, 'i am');
+/** หาวลีแบบยืดหยุ่น: ไม่สน a/an/the และ s ท้ายคำ แทรกคำอื่นระหว่างคำของวลีได้ไม่เกิน gap คำ — คืนข้อความที่พบ หรือ '' */
+export function loosePhrase(text, phrase, gap = 0) {
+  const all = tokens(expand(text));
+  const t = all.map((w, i) => ({ w: stem(w), i })).filter((x) => !ARTICLES.has(x.w));
+  const p = tokens(expand(phrase)).filter((w) => !ARTICLES.has(w)).map(stem);
+  if (!p.length) return '';
+  for (let s = 0; s < t.length; s++) {
+    if (t[s].w !== p[0]) continue;
+    let at = s; let k = 1;
+    for (; k < p.length; k++) {
+      let j = at + 1;
+      while (j < t.length && j <= at + 1 + gap && t[j].w !== p[k]) j += 1;
+      if (j >= t.length || j > at + 1 + gap) break;
+      at = j;
+    }
+    if (k === p.length) return all.slice(t[s].i, t[at].i + 1).join(' ');
+  }
+  return '';
+}
+/**
+ * ใช้คำของบทนี้หรือไม่ — คืนข้อความที่พบ หรือ ''
+ * lesson.match ไม่มี = กริยา (บท 1–4) · { gap } = กริยาผันรูป + คำแทรกได้ · { fixed: true } = คำนาม/วลี ไม่ผันแบบกริยา
+ */
+export function usedWord(text, lemma, lesson) {
+  const m = lesson?.match;
+  if (!m) return usedForm(text, lemma);
+  for (const f of m.fixed ? [lemma] : forms(lemma)) { const hit = loosePhrase(text, f, m.gap || 0); if (hit) return hit; }
+  return '';
+}
+
 /** คำใบ้ตัวอักษรแรก: examine → "e _ _ _ _ _ _ (7 ตัวอักษร)" · lead to → "l _ _ _  t _" */
 export function letterHint(phrase) {
   const ws = String(phrase).trim().split(/\s+/);
   const shape = ws.map((w) => [w[0], ...Array(w.length - 1).fill('_')].join(' ')).join('   ');
   return ws.length === 1 ? `${shape} (${ws[0].length} ตัวอักษร)` : shape;
+}
+
+/** ข้อผิดที่พบบ่อย: despite / in spite of + ประโยคเต็ม (Despite the hotel was old, …) — ต้องตามด้วยคำนามหรือ -ing */
+export function despiteClause(text) {
+  const m = normText(text).match(/\b(?:despite|in spite of)\b([^,.;!?]*)/);
+  return !!m && /\b(is|are|was|were|has|have|had|do|does|did|can|could|will|would)\b/.test(m[1]) && !/\b(fact that|what|who|which|that)\b/.test(m[1]);
 }
 
 /* ───────── ตรวจข้อฝึกเขียน (ในเครื่อง) ───────── */
@@ -72,10 +112,10 @@ export function checkWrite(item, answer, lesson) {
   if (wordCount(a) < 3) return { ok: false, used: '', other: '', avoidLeft: [], missing: [], msgs: ['เขียนประโยคให้ครบก่อน'] };
   const targets = [item.word, ...(item.alt || [])];
   let used = '';
-  for (const t of targets) { used = usedForm(a, t); if (used) break; }
+  for (const t of targets) { used = usedWord(a, t, lesson); if (used) break; }
   let other = '';
   if (!used) {
-    other = (lesson?.words || []).map((w) => w.c1).filter((w) => !targets.includes(w)).find((w) => usedForm(a, w)) || '';
+    other = (lesson?.words || []).map((w) => w.c1).filter((w) => !targets.includes(w)).find((w) => usedWord(a, w, lesson)) || '';
     msgs.push(other ? `ใช้ "${other}" ได้ถูกรูปแบบ แต่ข้อนี้ความหมายตรงกับคำอื่นในคลังมากกว่า` : 'ยังไม่ได้ใช้คำจากคลังคำของบทนี้');
   }
   const avoidLeft = (item.avoid || []).filter((p) => hasPhrase(a, p));
@@ -84,14 +124,16 @@ export function checkWrite(item, answer, lesson) {
   const missing = (item.keep || []).filter((k) => !tokens(k).every((w) => have.has(stem(w))));
   const allowMissing = Math.floor((item.keep || []).length / 3);
   if (missing.length > allowMissing) msgs.push(`ความหมายอาจเปลี่ยน — ขาดคำสำคัญ: ${missing.join(', ')}`);
-  const ok = !!used && !avoidLeft.length && missing.length <= allowMissing;
+  const badDespite = /^(despite|in spite of)/.test(used) && despiteClause(a);
+  if (badDespite) msgs.push('despite / in spite of ตามด้วยคำนามหรือ -ing เท่านั้น (Despite the rain / Despite having…) ถ้าเป็นประโยคเต็มให้ใช้ although');
+  const ok = !!used && !avoidLeft.length && missing.length <= allowMissing && !badDespite;
   return { ok, used, other, avoidLeft, missing, msgs };
 }
 
 /** ตรวจงานเขียนท้ายบท (ในเครื่อง): ความยาวและจำนวนคำของบทที่ใช้ */
 export function checkTask(text, lesson) {
   const n = wordCount(text);
-  const used = lesson.words.map((w) => w.c1).filter((w) => usedForm(text, w));
+  const used = lesson.words.map((w) => w.c1).filter((w) => usedWord(text, w, lesson));
   const t = lesson.task;
   const lengthOk = n >= t.min && n <= t.max + 10;
   return { words: n, used, lengthOk, enough: used.length >= t.need, ok: lengthOk && used.length >= t.need };

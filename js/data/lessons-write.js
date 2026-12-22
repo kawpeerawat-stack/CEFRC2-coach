@@ -2,9 +2,12 @@
 // หลักคิด: รับคำเข้าก่อนแล้วค่อยใช้ · ตัวอย่างกับข้อฝึกเป็นรูปแบบเดียวกันเสมอ · ลดตัวช่วยทีละขั้น (เห็นคลังคำ → ซ่อนคลังคำ → เขียนเอง)
 // ข้อฝึก: prompt = ประโยคแบบง่าย · word = คำที่ตั้งใจให้ใช้ · alt = คำอื่นที่ยอมรับ · keep = คำสำคัญที่ต้องคงไว้ (ความหมายเท่าเดิม)
 //         avoid = คำ/วลีแบบเดิมที่ควรหายไป · model = ฉบับตัวอย่าง (ต้องผ่านตัวตรวจของแอปเอง — มี unit test)
+// บทที่ 5–8 อยู่ใน lessons-write2.js · บทที่ 9–12 อยู่ใน lessons-write3.js (v21)
 // คำศัพท์และประโยคทั้งหมดผู้พัฒนาเขียนเอง ระดับคำเป็นค่าประมาณ
+import { WRITE_LESSONS_5_8 } from './lessons-write2.js';
+import { WRITE_LESSONS_9_12 } from './lessons-write3.js';
 
-export const WRITE_LESSONS = [
+const WRITE_LESSONS_1_4 = [
   { id: 'w1', no: 1, move: 'precise-verb', title: 'กริยาแม่น ① เพิ่มขึ้น / ลดลง',
     goal: 'บอกการเปลี่ยนแปลงของจำนวน ราคา เวลา งบประมาณ ด้วยกริยาคำเดียว แทน make … bigger / go up / go down',
     pattern: { formula: 'make + X + bigger / smaller · X goes up / down  →  increase / reduce + X · X rises / declines',
@@ -148,6 +151,8 @@ export const WRITE_LESSONS = [
     ],
     task: { th: 'เลือกปัญหาหนึ่งในโรงเรียน บอกสาเหตุและผลของมัน', en: 'Choose one problem at your school. Explain its causes and effects.', min: 40, max: 60, need: 2 } },
 ];
+
+export const WRITE_LESSONS = [...WRITE_LESSONS_1_4, ...WRITE_LESSONS_5_8, ...WRITE_LESSONS_9_12];
 
 /** แผนบทเรียนทั้งชุด (บทที่ยังไม่มีเนื้อหาแสดงเป็น "กำลังจัดทำ") */
 export const WRITE_PLAN = [

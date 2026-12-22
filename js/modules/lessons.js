@@ -25,7 +25,7 @@ import { stepHead } from '../practice-steps.js';
 import { SPOKEN_MOVES, findSpoken } from '../data/c1speak.js';
 import { findMove } from '../data/c1moves.js';
 import {
-  checkWrite, checkTask, letterHint, wordCount, usedForm, chunksUsed, lessonStatus, nextLesson, STATUS_TH, WRITE_PASS,
+  checkWrite, checkTask, letterHint, wordCount, usedWord, chunksUsed, lessonStatus, nextLesson, STATUS_TH, WRITE_PASS,
   sanitizeLessonSpeak, sanitizeLessonWrite, stepStates, speakPosition,
 } from '../lessons-engine.js';
 
@@ -107,7 +107,7 @@ async function home(root) {
     notice('', 'ต้องทำอะไรวันนี้ดูที่ ', link('หน้าวันนี้', '#/'), ' · ไต่ทีละบท: รับคำและวลีเข้าก่อน แล้วค่อยฝึกใช้ · ตัวอย่างกับข้อฝึกในบทเดียวกันใช้คำชุดเดียวกันเสมอ · ตัวช่วยลดลงทีละขั้นจนเขียน/พูดได้เอง'),
     speakMap(pos),
     card('สายเขียน — คำศัพท์ C1 ทีละชุด',
-      h('p', { class: 'muted' }, `ผ่านแล้ว ${doneW}/${WRITE_LESSONS.length} บทที่เปิดแล้ว · ข้อฝึกตรวจในเครื่อง ไม่ใช้เครดิต`),
+      h('p', { class: 'muted' }, `ผ่านแล้ว ${doneW}/${WRITE_LESSONS.length} บท · ข้อฝึกตรวจในเครื่อง ไม่ใช้เครดิต`),
       nw && h('p', {}, link(`เรียนต่อ: บท ${nw.no} ${nw.title}`, `#${BASE}/w/${nw.id}`, 'btn primary')),
       lessonList(WRITE_PLAN, WRITE_LESSONS, rows, 'write')));
 }
@@ -186,7 +186,7 @@ function reviewWrite(prev) {
       const inp = h('input', { type: 'text', lang: 'en', autocapitalize: 'off', spellcheck: 'false', 'aria-label': `คำที่แปลว่า ${w.th}` });
       const res = h('span', { role: 'status' });
       const go = btn('ตรวจ', () => {
-        const ok = !!usedForm(inp.value, w.c1);
+        const ok = !!usedWord(inp.value, w.c1, prev);
         fill(res, ok ? badge('ถูก', 'good') : badge('คำตอบ'), ' ', h('strong', { lang: 'en' }, w.c1));
         inp.readOnly = true; go.disabled = true;
       }, 'small', { 'data-review': '' });
@@ -238,7 +238,7 @@ function practiceStep(lesson, step, { bank, t0, nextHref }) {
     const hintBtn = hidden ? btn('ขอใบ้', () => {
       s.hints = Math.min(2, s.hints + 1);
       fill(hintBox, h('p', {}, '💡 ความหมาย: ', w.th, h('small', { class: 'muted' }, ` (แทน ${w.plain})`)),
-        s.hints >= 2 && h('p', { lang: 'en', class: 'letters' }, '💡 ', letterHint(w.c1)));
+        s.hints >= 2 && h('p', { lang: 'en', class: 'letters' }, '💡 ', letterHint(w.c1).split(/( {3})/).map((x) => (x.trim() ? h('span', {}, x) : x))));
       if (s.hints >= 2) hintBtn.disabled = true;
     }, 'small', { 'data-hint': '' }) : null;
     const reveal = btn('ดูเฉลย', () => {
@@ -247,7 +247,7 @@ function practiceStep(lesson, step, { bank, t0, nextHref }) {
       update();
     }, 'small', { 'data-reveal': '' });
     return h('li', { 'data-item': String(i) },
-      h('p', { class: 'en orig', lang: 'en' }, it.prompt), ta, h('div', { class: 'row' }, check, hintBtn, reveal), hintBox, fb);
+      h('p', { class: 'en orig', lang: 'en' }, it.prompt), it.note && h('p', { class: 'intent' }, '🎯 ', it.note), ta, h('div', { class: 'row' }, check, hintBtn, reveal), hintBox, fb);
   }));
   update();
   const c = card(hidden ? 'ฝึกแบบซ่อนคลังคำ' : 'ฝึกแบบเห็นคลังคำ',

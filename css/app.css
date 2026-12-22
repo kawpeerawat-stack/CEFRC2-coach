@@ -383,7 +383,9 @@ ol.transcript .row { margin-top: .2rem; gap: .35rem; }
 .practice textarea { width: 100%; }
 .practice .row, .talk .row { gap: .4rem; flex-wrap: wrap; }
 .practice .hint p { margin: .3rem 0; }
-.practice .letters { font-family: ui-monospace, Menlo, monospace; letter-spacing: .05em; }
+.practice .intent { margin: .2rem 0 .4rem; font-size: .92em; }
+.practice .letters { font-family: ui-monospace, Menlo, monospace; letter-spacing: .05em; white-space: pre-wrap; }
+.practice .letters span { white-space: nowrap; }
 .chips.bank .chip { cursor: help; }
 .score { font-weight: 600; }
 .talk { border-top: 1px solid var(--border); padding-top: .8rem; margin-top: .8rem; }
@@ -511,6 +513,8 @@ details[open] > summary::before { content: '▾'; }
 .gate { padding: 1.4rem; }
 .daybar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + .8rem + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .8rem; width: max-content; max-width: calc(100vw - 1.5rem); padding: .7rem 1rem; border-radius: 14px; background: var(--surface); border: 2px solid var(--good); box-shadow: 0 6px 24px rgba(0, 0, 0, .22); }
 .daybar[hidden] { display: none; }
+/* แถบลอยไม่ให้บังข้อสุดท้าย: เพิ่มที่ว่างท้ายหน้าเมื่อแถบแสดงอยู่ (v21) */
+body:has(.daybar:not([hidden])) main { padding-bottom: calc(var(--tab-h) + 10rem); }
 @media (min-width: 900px) { .daybar { bottom: 1.2rem; } }
 .day-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
 .day-grid ul { padding-left: 1.2rem; margin: .3rem 0 .6rem; }
