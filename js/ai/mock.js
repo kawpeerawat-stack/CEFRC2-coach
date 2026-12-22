@@ -128,6 +128,19 @@ export async function generate({ kind, payload }) {
     // โหมดจำลองไม่แต่ง IPA ขึ้นมาเอง (IPA ปลอมจะสอนเสียงผิด) — คืนผลว่าง แล้วหน้าจอจะบอกให้เชื่อมต่อ Claude
     return { chunks: [], words: [], sentenceStress: [], linking: [], traps: [], intonation: '', isMockResult: true };
   }
+  if (kind === 'lessonspeak') {
+    // จำลอง: ยก 8 คำแรกเป็น "ประโยคที่แก้" และต่อคำเปิดแบบกลไกเป็นฉบับ C1 (ไม่ใช่การแก้จริง)
+    const ws = String(payload.text || '').trim().split(/\s+/).filter(Boolean);
+    if (ws.length < 4) return { items: [], c1: [], used: [], summary: '[จำลอง] สั้นเกินไป' };
+    const original = ws.slice(0, 8).join(' ');
+    const fixed = original.charAt(0).toUpperCase() + original.slice(1).replace(/[.!?]?$/, '.');
+    return { items: [{ original, correct: fixed, natural: fixed, thai: '[จำลอง] ไม่ได้ตรวจจริง' }],
+      c1: [{ original, c1: `Well, I'd say ${original.replace(/[.!?]$/, '')}, mainly because it matters to me.`, moves: [payload.moves?.[0]?.id || 's-extend'], cue: ["I'd say", 'mainly because'], thai: '[จำลอง] ตัวอย่างการตอบแล้วขยาย' }],
+      used: [], summary: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับการแก้จริง' };
+  }
+  if (kind === 'lessonwrite') {
+    return { used: [], errors: [], better: '', overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับผลตรวจจริง' };
+  }
   if (kind === 'wordgloss') {
     // โหมดจำลองไม่แต่งความหมายขึ้นเอง (ความหมายปลอมจะสอนผิด) — คืนค่าว่าง หน้าจอจะบอกให้เชื่อมต่อ Claude
     return { headword: payload.phrase || '', meaning_th: '', pos: '', cefr: '', note_th: '', collocations: [], example: '' };

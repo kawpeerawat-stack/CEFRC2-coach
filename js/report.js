@@ -10,6 +10,9 @@ import { fnById } from './data/frames.js';
 import { pronStats } from './pron-engine.js';
 import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 import { c1Stats } from './c1-engine.js';
+import { lessonStatus } from './lessons-engine.js';
+import { WRITE_LESSONS } from './data/lessons-write.js';
+import { SPEAK_LESSONS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from './data/lessons-speak.js';
 import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
@@ -188,6 +191,23 @@ export function buildReport(d) {
     section(`6.10) เขียนสั้นรายวัน (${d.days || 14} วันล่าสุด)`);
     L.push(`- เขียน ${sw.recent} ชิ้นใน ${sw.daysWritten} วัน · ติดกันตอนนี้ ${sw.streak} วัน · ระดับที่เปิด ${sw.tier} · เฉลี่ย ${sw.avgWords ?? '—'} คำ`);
     L.push(`- ตรวจด้วย Claude ${sw.checked} ชิ้น: ผ่าน ${pc(sw.passRate)} · ครบ 3 ประเด็น ${pc(sw.pointsRate)} · น้ำเสียงเหมาะ ${pc(sw.registerRate)} · ข้อผิดรวม ${sw.errors} จุด`);
+  }
+
+  /* 6.11) บทเรียน (v17 · ตัวเลขเท่านั้น ไม่มีประโยคของคุณครู) */
+  const lr = (d.c1log || []).filter((r) => r.kind === 'lesson');
+  if (lr.length) {
+    const opts = { minWords: PASS_WORDS, minChunks: PASS_CHUNKS, needTalks: PASS_TALKS };
+    const doneW = WRITE_LESSONS.filter((l) => lessonStatus(l, lr, 'write') === 'done').map((l) => l.no);
+    const doneS = SPEAK_LESSONS.filter((l) => lessonStatus(l, lr, 'speak', opts) === 'done').map((l) => l.no);
+    const hidden = lr.filter((r) => r.step === 'hidden');
+    const talks = lr.filter((r) => r.step === 'talk');
+    const real = talks.filter((r) => r.check && !r.check.isMock);
+    const c1items = real.flatMap((r) => r.check.c1 || []);
+    const avgW = talks.length ? Math.round(talks.reduce((a, r) => a + (r.words || 0), 0) / talks.length) : null;
+    section('6.11) บทเรียน');
+    L.push(`- สายเขียน: ผ่านบท ${doneW.join(', ') || '—'} จาก ${WRITE_LESSONS.length} บทที่เปิด · ฝึกแบบซ่อนคลังคำ ${hidden.length} รอบ${hidden.length ? ` (ล่าสุด ${hidden[hidden.length - 1].score}/${hidden[hidden.length - 1].total})` : ''}`);
+    L.push(`- สายพูด: ผ่านบท ${doneS.join(', ') || '—'} จาก ${SPEAK_LESSONS.length} บทที่เปิด · พูด 30 วินาที ${talks.length} ครั้ง เฉลี่ย ${avgW ?? '—'} คำ`);
+    L.push(`- ตรวจด้วย Claude ${real.length} ครั้ง: ประโยคที่ถูกแก้ ${real.reduce((a, r) => a + (r.check.items || []).length, 0)} · ฉบับ C1 ${c1items.length} ประโยค พูดจากความจำผ่าน ${c1items.filter((i) => i.recallPass).length} · กลวิธี C1 ที่ใช้เอง ${real.reduce((a, r) => a + (r.check.used || []).length, 0)} ครั้ง`);
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

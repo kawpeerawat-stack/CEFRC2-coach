@@ -1,6 +1,6 @@
 // Service worker: network-first (ออนไลน์ได้ไฟล์ล่าสุดเสมอ ออฟไลน์ใช้สำเนาในแคช)
 // เมื่อเพิ่ม/ลบไฟล์ ให้เปลี่ยนเลข CACHE เพื่อล้างแคชเก่า
-const CACHE = 'c2-coach-v16';
+const CACHE = 'c2-coach-v17';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './js/main.js', './js/db.js', './js/config.js', './js/router.js', './js/ui.js', './js/dates.js', './js/backup.js', './js/timer.js',
@@ -10,7 +10,7 @@ const SHELL = [
   './js/data/plan.js', './js/data/rubrics.js', './js/data/tasks.js', './js/data/cando.js', './js/data/reading.js', './js/data/listening.js', './js/data/mocks.js',
   './js/data/grammar-kit.js', './js/data/grammar-a.js', './js/data/grammar-b.js', './js/data/grammar-c.js', './js/data/grammar.js', './js/data/cambridge.js',
   './js/modules/dashboard.js', './js/modules/diagnostic.js', './js/modules/writing.js', './js/modules/speaking.js', './js/modules/reading.js',
-  './js/modules/listening.js', './js/modules/vault.js', './js/modules/reformulator.js', './js/modules/fixer.js', './js/fixer-engine.js', './js/drill-engine.js', './js/drill-api.js', './js/modules/drill.js', './js/frames-engine.js', './js/data/frames.js', './js/modules/frames.js', './js/pron-engine.js', './js/tts.js', './js/modules/pron.js', './js/sync.js', './js/sync-engine.js', './js/modules/mediation.js', './js/modules/mockexam.js', './js/modules/ielts.js', './js/ielts-engine.js', './js/ielts-chart.js', './js/dictation.js', './js/data/ielts.js', './js/modules/c1.js', './js/c1-engine.js', './js/data/c1moves.js', './js/modules/short.js', './js/short-engine.js', './js/data/shortwrite.js', './js/modules/c1s.js', './js/data/c1speak.js', './js/vocab-engine.js', './js/vocab-ui.js', './js/data/reading-b1.js', './js/data/reading-b2a.js', './js/data/reading-b2b.js', './js/data/reading-c1.js', './js/data/reading-c2.js', './js/data/listening2.js', './js/data/vocab-base.js',
+  './js/modules/listening.js', './js/modules/vault.js', './js/modules/reformulator.js', './js/modules/fixer.js', './js/fixer-engine.js', './js/drill-engine.js', './js/drill-api.js', './js/modules/drill.js', './js/frames-engine.js', './js/data/frames.js', './js/modules/frames.js', './js/pron-engine.js', './js/tts.js', './js/modules/pron.js', './js/sync.js', './js/sync-engine.js', './js/modules/mediation.js', './js/modules/mockexam.js', './js/modules/ielts.js', './js/ielts-engine.js', './js/ielts-chart.js', './js/dictation.js', './js/data/ielts.js', './js/modules/c1.js', './js/c1-engine.js', './js/data/c1moves.js', './js/modules/short.js', './js/short-engine.js', './js/data/shortwrite.js', './js/modules/c1s.js', './js/data/c1speak.js', './js/modules/lessons.js', './js/lessons-engine.js', './js/talk.js', './js/data/lessons-write.js', './js/data/lessons-speak.js', './js/data/c1hints.js', './js/vocab-engine.js', './js/vocab-ui.js', './js/data/reading-b1.js', './js/data/reading-b2a.js', './js/data/reading-b2b.js', './js/data/reading-c1.js', './js/data/reading-c2.js', './js/data/listening2.js', './js/data/vocab-base.js',
   './js/modules/settings.js', './js/modules/menu.js', './js/modules/grammar.js', './js/modules/cambridge.js',
 ];
 

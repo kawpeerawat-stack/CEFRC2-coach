@@ -2,44 +2,224 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "c1log.schema.json",
   "title": "C1 writing-move log",
-  "description": "บันทึกการฝึก \"ยกระดับเป็น C1\" (store: c1log) · ความคืบหน้าแต่ละกลวิธีคำนวณจากแถวเหล่านี้ (ไม่นับแถวที่ isMock) · ข้อความทั้งหมดเป็นงานของผู้ใช้และไม่เข้าไปในรายงานสรุป",
+  "description": "บันทึกการฝึก \"ยกระดับเป็น C1\" (store: c1log) · ความคืบหน้าแต่ละกลวิธีคำนวณจากแถวเหล่านี้ (ไม่นับแถวที่ isMock) · ข้อความทั้งหมดเป็นงานของผู้ใช้และไม่เข้าไปในรายงานสรุป · v17: แถว kind 'lesson' คือบทเรียน (สายเขียน/พูด) — ไม่นับในกลวิธีฝั่งเขียน ส่วนฝั่งพูดนับ check.c1 เป็น 'เห็นแล้ว' และ check.used เป็น 'ใช้เองแล้ว' (ไม่นับผลจำลอง)",
   "type": "object",
-  "required": ["id", "kind", "createdAt"],
+  "required": [
+    "id",
+    "kind",
+    "createdAt"
+  ],
   "properties": {
-    "id": { "type": "string" },
-    "kind": { "enum": ["upgrade", "transfer", "scan"] },
-    "isMock": { "type": "boolean", "description": "มาจากโหมดจำลอง (ไม่นับความคืบหน้า)" },
-    "createdAt": { "type": "string", "format": "date-time" },
-    "_u": { "type": "string", "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)" },
-    "srcId": { "type": ["string", "null"], "description": "upgrade: id ของงานเขียนต้นทาง (null = พิมพ์เอง)" },
-    "srcTitle": { "type": "string" },
-    "paragraph": { "type": "string", "description": "upgrade: ย่อหน้าต้นฉบับ (15–250 คำ)" },
-    "model": { "type": "string" },
-    "dropped": { "type": "integer", "description": "upgrade: จำนวนข้อเสนอของ AI ที่ถูกตัด" },
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "upgrade",
+        "transfer",
+        "scan",
+        "lesson"
+      ]
+    },
+    "isMock": {
+      "type": "boolean",
+      "description": "มาจากโหมดจำลอง (ไม่นับความคืบหน้า)"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "_u": {
+      "type": "string",
+      "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)"
+    },
+    "srcId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "upgrade: id ของงานเขียนต้นทาง (null = พิมพ์เอง)"
+    },
+    "srcTitle": {
+      "type": "string"
+    },
+    "paragraph": {
+      "type": "string",
+      "description": "upgrade: ย่อหน้าต้นฉบับ (15–250 คำ)"
+    },
+    "model": {
+      "type": "string"
+    },
+    "dropped": {
+      "type": "integer",
+      "description": "upgrade: จำนวนข้อเสนอของ AI ที่ถูกตัด"
+    },
     "items": {
-      "type": "array", "maxItems": 4,
+      "type": "array",
+      "maxItems": 4,
       "items": {
         "type": "object",
-        "required": ["original", "rewrite", "moves"],
+        "required": [
+          "original",
+          "rewrite",
+          "moves"
+        ],
         "properties": {
-          "original": { "type": "string", "description": "ประโยคเดิม (ต้องอยู่ในย่อหน้าจริง)" },
-          "rewrite": { "type": "string" },
-          "moves": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 3 },
-          "changes": { "type": "array", "items": { "type": "object", "properties": { "from": { "type": "string" }, "to": { "type": "string" }, "move": { "type": "string" }, "why": { "type": "string" } } } },
-          "tip": { "type": "string" },
-          "attempt": { "type": "string", "description": "ฉบับที่ผู้ใช้ลองเขียนเองก่อนเปิดฉบับ AI" },
-          "revealed": { "type": "boolean" },
-          "selfRate": { "enum": ["close", "far", null] }
+          "original": {
+            "type": "string",
+            "description": "ประโยคเดิม (ต้องอยู่ในย่อหน้าจริง)"
+          },
+          "rewrite": {
+            "type": "string"
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "move": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tip": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "string",
+            "description": "ฉบับที่ผู้ใช้ลองเขียนเองก่อนเปิดฉบับ AI"
+          },
+          "revealed": {
+            "type": "boolean"
+          },
+          "selfRate": {
+            "enum": [
+              "close",
+              "far",
+              null
+            ]
+          }
         }
       }
     },
-    "move": { "type": "string", "description": "transfer: id ของกลวิธี" },
-    "prompt": { "type": "string", "description": "transfer: ประโยคฝึกจากคลัง" },
-    "answer": { "type": "string" },
-    "ok": { "type": "boolean" }, "applied": { "type": "boolean" }, "natural": { "type": "boolean" }, "meaning": { "type": "boolean" },
-    "issues": { "type": "array" }, "better": { "type": "string" }, "thai": { "type": "string" },
-    "subId": { "type": "string", "description": "scan: id ของงานเขียนที่ตรวจ" },
-    "subTitle": { "type": "string" },
-    "uses": { "type": "array", "items": { "type": "object", "properties": { "move": { "type": "string" }, "quote": { "type": "string" }, "natural": { "type": "boolean" }, "note": { "type": "string" } } } }
+    "move": {
+      "type": "string",
+      "description": "transfer: id ของกลวิธี"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "transfer: ประโยคฝึกจากคลัง"
+    },
+    "answer": {
+      "type": "string"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "applied": {
+      "type": "boolean"
+    },
+    "natural": {
+      "type": "boolean"
+    },
+    "meaning": {
+      "type": "boolean"
+    },
+    "issues": {
+      "type": "array"
+    },
+    "better": {
+      "type": "string"
+    },
+    "thai": {
+      "type": "string"
+    },
+    "subId": {
+      "type": "string",
+      "description": "scan: id ของงานเขียนที่ตรวจ"
+    },
+    "subTitle": {
+      "type": "string"
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "natural": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "lessonId": {
+      "type": "string",
+      "description": "lesson: id บท (w1…, s1…)"
+    },
+    "step": {
+      "enum": [
+        "guided",
+        "hidden",
+        "task",
+        "talk"
+      ],
+      "description": "lesson: ขั้นของบท"
+    },
+    "score": {
+      "type": "integer",
+      "description": "lesson guided/hidden: จำนวนข้อที่ผ่าน (ดูเฉลยไม่นับ)"
+    },
+    "total": {
+      "type": "integer"
+    },
+    "words": {
+      "type": "integer",
+      "description": "lesson talk/task: จำนวนคำ"
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "lesson talk: วลีของบทที่พบในคำพูด"
+    },
+    "seconds": {
+      "type": "integer"
+    },
+    "asr": {
+      "type": "string",
+      "description": "lesson talk: ข้อความดิบจากตัวถอดเสียงก่อนแก้"
+    },
+    "check": {
+      "type": "object",
+      "description": "lesson talk: { items[{original,correct,natural,thai}], c1[{original,c1,moves,cue,thai,recallTries?,recallBest?,recallPass?}], used[{move,quote}], summary, dropped, isMock } · lesson task: { used, errors, better, overall, isMock }"
+    }
   }
 }

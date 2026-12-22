@@ -157,6 +157,14 @@ export function progress(log, moves = MOVES, track = 'write') {
       if (!p.firstSeen || r.createdAt < p.firstSeen) p.firstSeen = r.createdAt;
     }
     if (r.kind === 'scan') for (const u of r.uses || []) if (u.natural && by[u.move]) { by[u.move].used++; by[u.move].usedIn.add(r.subId); }
+    // v17 บทเรียนพูด: ฉบับ C1 ที่ได้รับ = "เห็นแล้ว" · กลวิธีที่ Claude พบว่าใช้เองในคำพูด = "ใช้เองแล้ว" (ไม่นับผลจำลอง)
+    if (r.kind === 'lesson' && r.check && !r.check.isMock) {
+      for (const it of r.check.c1 || []) for (const id of it.moves || []) {
+        const p = by[id]; if (!p) continue;
+        p.seen++; if (!p.firstSeen || r.createdAt < p.firstSeen) p.firstSeen = r.createdAt;
+      }
+      for (const u of r.check.used || []) if (by[u.move]) { by[u.move].used++; by[u.move].usedIn.add(r.id); }
+    }
   }
   return moves.map((m) => {
     const p = by[m.id];

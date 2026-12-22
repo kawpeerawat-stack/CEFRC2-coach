@@ -7,6 +7,8 @@ import { tierPicker } from '../ai/tier.js';
 import { fmtDate } from '../dates.js';
 import { logSession } from '../sessions.js';
 import { findTask } from '../data/tasks.js';
+import { C1_HINTS } from '../data/c1hints.js';
+import { findWriteLesson } from '../data/lessons-write.js';
 import { MOVES, findMove } from '../data/c1moves.js';
 import {
   STATUS, MAX_ITEMS, paragraphs, paragraphProblem, sanitizeUpgrade, buildUpgraded, diffWords, localCheck,
@@ -208,6 +210,17 @@ async function upgradeView(row) {
     whole);
 }
 
+/** v17 คำใบ้ของข้อฝึก: บอก "จาก → เป็น" ของข้อนั้นโดยตรง เพราะตัวอย่างของกลวิธีใช้คำคนละชุดกับข้อฝึก */
+function hintFor(moveId, idx) {
+  const hint = C1_HINTS[moveId]?.[idx];
+  if (!hint) return null;
+  const lesson = hint.lesson && findWriteLesson(hint.lesson);
+  return h('details', { class: 'c1-hint', 'data-hint': '' }, h('summary', {}, '💡 ขอคำใบ้ (คำที่ใช้ได้ในข้อนี้)'),
+    h('p', {}, h('span', { lang: 'en' }, hint.from), ' → ', h('strong', { lang: 'en' }, hint.to.join(' / '))),
+    h('p', { class: 'muted' }, hint.th),
+    lesson && h('p', {}, 'ยังไม่คุ้นคำชุดนี้? เรียนเป็นบทได้ที่ ', link(`บทเขียน ${lesson.no}: ${lesson.title}`, `#/lessons/w/${lesson.id}`)));
+}
+
 /* ================= หน้ากลวิธี + ฝึกกับเรื่องใหม่ ================= */
 async function movePage(root, id, info, top) {
   const m = MOVES.find((x) => x.id === id);
@@ -253,6 +266,7 @@ async function movePage(root, id, info, top) {
     card('ฝึกกับเรื่องใหม่',
       h('p', {}, 'เขียนประโยคนี้ใหม่โดยใช้กลวิธีนี้ เปลี่ยนเท่าที่จำเป็น ไม่ต้องใช้ศัพท์หรู'),
       h('p', { class: 'en orig', lang: 'en', 'data-prompt': '' }, prompt),
+      hintFor(id, m.practice.indexOf(prompt)),
       field('ของคุณครู', ans), tier.el, msg, check),
     result,
     mine.length > 0 && card('จากงานของคุณครู', h('ul', { class: 'list' }, mine.map((it) => h('li', { lang: 'en' }, h('del', {}, it.original), h('br'), h('ins', {}, it.rewrite))))),

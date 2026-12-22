@@ -372,3 +372,28 @@ ol.transcript .row { margin-top: .2rem; gap: .35rem; }
   .quiz-qs > .quiz-timer { position: sticky; top: 0; z-index: 2; margin-bottom: .6rem; }
   .quiz-pane:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 }
+
+/* v17 บทเรียน */
+.lesson-list { padding-left: 1.4rem; }
+.lesson-list li { margin: .35rem 0; }
+.lesson-list .lesson-soon { opacity: .7; }
+.formula { font-family: Georgia, serif; font-size: 1.05rem; background: var(--surface-2); border-radius: 8px; padding: .6rem .8rem; }
+.models li, .practice > li, .fixes > li, .c1s > li { margin: 0 0 .9rem; }
+.models del, .fixes del, .c1s del { color: var(--muted, inherit); }
+.practice textarea { width: 100%; }
+.practice .row, .talk .row { gap: .4rem; flex-wrap: wrap; }
+.practice .hint p { margin: .3rem 0; }
+.practice .letters { font-family: ui-monospace, Menlo, monospace; letter-spacing: .05em; }
+.chips.bank .chip { cursor: help; }
+.score { font-weight: 600; }
+.talk { border-top: 1px solid var(--border); padding-top: .8rem; margin-top: .8rem; }
+.talk h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.talk .clock { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.5ch; }
+.talk .said { background: var(--surface-2); border-radius: 8px; padding: .5rem .7rem; }
+.ladder h4 { margin: 1rem 0 .4rem; }
+.ladder .c1-text ins { font-weight: 600; }
+.listen .btn.small { min-height: 34px; padding: .2rem .55rem; }
+.c1-hint { margin: .4rem 0 .8rem; }
+.c1-hint p { margin: .3rem 0; }
+.review li { margin: .5rem 0; }
+.review input { max-width: 14rem; }
