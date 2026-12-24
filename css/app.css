@@ -381,6 +381,7 @@ ol.transcript .row { margin-top: .2rem; gap: .35rem; }
 .models li, .practice > li, .fixes > li, .c1s > li { margin: 0 0 .9rem; }
 .models del, .fixes del, .c1s del { color: var(--muted, inherit); }
 .practice textarea { width: 100%; }
+.practice textarea[rows="2"] { min-height: 4.8rem; }
 .practice .row, .talk .row { gap: .4rem; flex-wrap: wrap; }
 .practice .hint p { margin: .3rem 0; }
 .practice .intent { margin: .2rem 0 .4rem; font-size: .92em; }
@@ -523,6 +524,7 @@ body:has(.daybar:not([hidden])) main { padding-bottom: calc(var(--tab-h) + 10rem
 .rev dd p { margin: .2rem 0; }
 .stepper.n2 { grid-template-columns: repeat(2, 1fr); }
 .stepper.n3 { grid-template-columns: repeat(3, 1fr); }
+.stepper.n5 { grid-template-columns: repeat(5, 1fr); }
 .gap { background: var(--note-bg); color: var(--text); border-radius: 4px; padding: 0 .25rem; }
 .opts4 { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 520px) { .opts4 { grid-template-columns: 1fr; } }
@@ -547,3 +549,13 @@ mark.flag { background: var(--note-bg); color: var(--text); border-bottom: 3px s
 .rates li { display: grid; grid-template-columns: minmax(8rem, 1.2fr) 2fr minmax(6rem, 1fr); gap: .6rem; align-items: center; }
 @media (max-width: 520px) { .rates li { grid-template-columns: 1fr auto; } .rates .bar { grid-column: 1 / -1; grid-row: 2; } }
 .good-t { color: var(--good); }
+
+/* วลี C1 (v23) */
+.versions { display: grid; grid-template-columns: auto 1fr; gap: .35rem .8rem; margin: .4rem 0; }
+.versions dt { font-weight: 600; white-space: nowrap; }
+.versions dd { margin: 0; }
+.versions del { color: var(--text-2); }
+.frames { list-style: none; padding: 0; margin: .3rem 0 .7rem; display: grid; gap: .4rem; }
+.frames li { background: var(--surface-2); border-radius: 8px; padding: .5rem .7rem; }
+.modes { align-items: center; margin: 0 0 .8rem; }
+@media (max-width: 520px) { .stepper.n5 .st small { font-size: .7rem; } }

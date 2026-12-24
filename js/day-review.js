@@ -1,6 +1,7 @@
 // ประเมินรายวัน (v20) — ฟังก์ชันล้วน: สรุปหลักฐานของวันเป็นภาษาไทย (ในเครื่อง) + เตรียมข้อมูล/กรองผลของ Claude
 import { TAG_FIX, LISTEN_STEPS, READ_STEPS, WRITE_STEPS } from './data/daily.js';
 import { SPEAK_STEPS } from './data/lessons-speak.js';
+import { PHRASE_STEPS, findPhraseLesson } from './data/phrases.js';
 
 const uniq = (a) => [...new Set(a)];
 const name = (steps, k) => steps.find((s) => s.key === k)?.th || k;
@@ -51,6 +52,10 @@ export function summarize(id, ev) {
     });
     ev.studio.forEach((s) => facts.push(`เขียนเต็มรูปแบบ “${s.title || s.taskId}”${s.result?.total != null ? `: ${s.result.total}/100` : ' (ยังไม่ตรวจ)'}`));
   }
+  for (const r of ev.phrase || []) {
+    facts.push(`วลี C1 “${findPhraseLesson(r.lessonId)?.title || r.lessonId}” ${name(PHRASE_STEPS, r.step)}: ${r.step === 'use' ? `${r.words} คำ ใช้ ${(r.used || []).length} โครง` : `${r.score}/${r.total}`}`);
+    if (r.check && !r.check.isMock) (r.check.errors || []).slice(0, 2).forEach((e) => { misses.push(`${e.span} → ${e.fix || '(ตัดออก)'}`); if (e.why) fixes.push(e.why); });
+  }
   return { facts: uniq(facts), misses: uniq(misses).slice(0, 6), fixes: uniq(fixes).slice(0, 3) };
 }
 
@@ -62,6 +67,7 @@ export function reviewInput(status, ev, prevFocus = '') {
     const sum = summarize(s.id, ev[s.id]);
     const texts = s.id === 'speak' ? [...ev.speak.lesson.filter((r) => r.text).slice(-6).map((r) => ({ step: r.step, said: cut(r.text, 700) })), ...ev.speak.studio.slice(-1).map((x) => ({ step: 'studio', said: cut(x.text, 1500) }))]
       : s.id === 'write' ? [...ev.write.lesson.filter((r) => r.step === 'task').map((r) => ({ step: 'task', wrote: cut(r.text, 700) })), ...ev.write.short.slice(-2).map((x) => ({ step: 'short', wrote: cut(x.text, 700) })), ...ev.write.studio.slice(-1).map((x) => ({ step: 'studio', wrote: cut(x.text, 1500) }))] : [];
+    for (const r of (ev[s.id].phrase || []).filter((x) => x.step === 'use')) texts.push(s.id === 'speak' ? { step: 'phrase', said: cut(r.text, 700) } : { step: 'phrase', wrote: cut(r.text, 700) });
     skills[s.id] = { passed: s.passed, facts: sum.facts, misses: sum.misses, ...(texts.length ? { texts } : {}) };
   }
   return { day: status.day, passed: `${status.passed}/4`, yesterdayFocus: prevFocus, skills };

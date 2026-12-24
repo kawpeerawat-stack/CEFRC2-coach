@@ -90,6 +90,12 @@
 - [ ] เทสต์ `e2e_sync` ข้อ "กู้คืนแล้วซิงก์: สองเครื่องยังตรงกัน" ล้มเป็นบางครั้งเมื่อรันต่อกันทั้งชุด (ผ่านเมื่อรันซ้ำ) น่าจะเป็นการแข่งกันกับซิงก์อัตโนมัติหลังนำเข้าข้อมูล — ยังไม่ได้ไล่สาเหตุ ไม่เกี่ยวกับ v9.2
 - [ ] ยังไม่ได้ใช้ streaming: งาน effort สูงอาจรอนาน (เพดาน 16,000 token)
 
+### วลี C1 (`js/modules/phrases.js`, `js/phrase-engine.js`, `js/data/phrases.js`) — v23
+- [ ] บท 5–12 (ย้ายโครง C1 ที่เหลือใน Frame Lab เข้าบทที่ตรงเจตนา: One factor behind…, It might be worth…, What sets … apart, Taking everything into account…, To put it another way…, I'd really appreciate it if…)
+- [ ] ลองกับ Claude จริง: ดูว่าตัดสินคำในช่องและความเป็นธรรมชาติแม่นไหม
+- [ ] ลองพูดบน iPad จริง: ตัวถอดเสียงฟังโครงยาวผิดบ่อยไหม
+- [ ] ตัวตรวจยังไม่จับ Thanks to + ประโยคเต็มที่ประธานเป็นคำนาม (Thanks to my friend helped me)
+
 ### ไวยากรณ์ของฉัน (`js/modules/habits.js`, `js/habits-engine.js`, `js/habits-api.js`, `js/self-check.js`, `js/fix-ui.js`, `js/data/habits.js`) — v22
 - [ ] ลองกับ Claude จริง: ดูว่าแยกชนิดข้อผิดถูกไหม และทักจุดที่ไม่ผิดบ่อยแค่ไหน
 - [ ] ข้อผิดตอนพูดยังไม่เก็บอัตโนมัติ เพราะตัวถอดเสียงอาจแก้หรือฟังผิดเอง

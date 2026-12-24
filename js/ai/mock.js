@@ -143,6 +143,9 @@ export async function generate({ kind, payload }) {
     for (const [id, v] of Object.entries(payload.skills || {})) if (v.facts.length) skills[id] = { good: '', problem: `[จำลอง] ${v.facts[0]}`, quote: '', fix: '[จำลอง] เชื่อมต่อ Claude เพื่อรับคำแนะนำจริง' };
     return { skills, focus: '[จำลอง] ยังไม่มีการประเมินจริง', overall: '[จำลอง] ไม่ได้ประเมินจริง' };
   }
+  if (kind === 'phraseuse') {
+    return { used: [], errors: [], better: '', overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับผลตรวจจริง' };
+  }
   if (kind === 'lessonwrite') {
     return { used: [], errors: [], better: '', overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับผลตรวจจริง' };
   }

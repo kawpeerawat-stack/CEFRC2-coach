@@ -7,6 +7,7 @@ import { SPEAK_LESSONS, SPEAK_STEPS } from './data/lessons-speak.js';
 import { SHORT_PROMPTS, TYPE_TH } from './data/shortwrite.js';
 import { SKILL4, LISTEN_STEPS, READ_STEPS, WRITE_STEPS, SPEAK_MIN, SHORT_PER_LESSON, QUIZ_FIRST, QUIZ_RETRY, RETRY_RULE_FROM } from './data/daily.js';
 import { stepScore, talksPassed, speakPosition } from './lessons-engine.js';
+import { phrasePasses } from './phrase-engine.js';
 import { toISO, addDays } from './dates.js';
 
 export const dayOf = (iso) => (/^\d{4}-\d\d-\d\d$/.test(iso || '') ? iso : toISO(new Date(iso)));
@@ -109,8 +110,10 @@ function repeats(skill, data, day) {
  */
 export function dayStatus(data, day, done = passes(data)) {
   const all = paths();
+  // บทวลี C1 (v23) ใช้แทนทักษะเขียนหรือพูดของวันได้ นับเมื่อผ่านขั้นนั้นครั้งแรก
+  const phrase = phrasePasses(data.c1log).filter((p) => dayOf(p.at) === day).map((p) => ({ key: p.key, skill: p.skill, itemId: p.lesson.id, step: p.step.key, th: `วลี C1: ${p.step.th}`, title: `บทวลี ${p.lesson.no} ${p.lesson.title}`, at: p.at, day, retry: false }));
   const skills = SKILL4.map((s) => {
-    const steps = all[s.id].filter((p) => done.get(p.key)?.day === day).map((p) => ({ ...p, ...done.get(p.key) }));
+    const steps = [...all[s.id].filter((p) => done.get(p.key)?.day === day).map((p) => ({ ...p, ...done.get(p.key) })), ...phrase.filter((p) => p.skill === s.id)];
     const big = bigWork(s.id, data, day).length;
     const finished = !all[s.id].some((p) => !done.has(p.key));
     const got = Math.min(s.need, steps.length + big * s.need + (finished && !steps.length ? repeats(s.id, data, day) * s.need : 0));
@@ -157,8 +160,8 @@ export function dayEvidence(data, day) {
   return {
     listen: { quiz: quiz('listening', LISTENING_ITEMS), path: path('listen') },
     read: { quiz: quiz('reading', READING_ITEMS), path: path('read') },
-    speak: { lesson: log.filter((r) => r.kind === 'lesson' && r.track === 'speak' && r.step !== 'skip'), studio: subs('speaking') },
-    write: { lesson: log.filter((r) => r.kind === 'lesson' && r.track === 'write'), short: subs('short'), studio: subs('writing') },
+    speak: { lesson: log.filter((r) => r.kind === 'lesson' && r.track === 'speak' && r.step !== 'skip'), phrase: log.filter((r) => r.kind === 'lesson' && r.track === 'phrase' && r.skill === 'speak'), studio: subs('speaking') },
+    write: { lesson: log.filter((r) => r.kind === 'lesson' && r.track === 'write'), phrase: log.filter((r) => r.kind === 'lesson' && r.track === 'phrase' && r.skill !== 'speak'), short: subs('short'), studio: subs('writing') },
   };
 }
 export const hasEvidence = (ev) => Object.values(ev).some((x) => Object.values(x).some((l) => l.length > 0));

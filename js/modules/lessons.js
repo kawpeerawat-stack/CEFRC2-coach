@@ -11,7 +11,8 @@ import { addCard } from '../vault-api.js';
 import { addDrills } from '../drill-api.js';
 import { loadNames } from '../names-api.js';
 import { scoreAttempt } from '../drill-engine.js';
-import { createSpeaker, RATE_SLOW } from '../tts.js';
+import { RATE_SLOW } from '../tts.js';
+import { makeVoice } from '../voice.js';
 import { createDictation, dictationSupported } from '../dictation.js';
 import { createTalk } from '../talk.js';
 import { WRITE_LESSONS, WRITE_PLAN, findWriteLesson } from '../data/lessons-write.js';
@@ -54,19 +55,7 @@ export async function render(root, params) {
 }
 
 /* ---------- เสียงอ่าน ---------- */
-async function voice() {
-  const speaker = createSpeaker();
-  const accent = await getSetting('pronAccent', 'en-GB');
-  const voiceName = (await getSetting('pronVoices', {}))[accent] || '';
-  onLeave(() => speaker.stop());
-  const say = (text, rate) => (speaker.supported ? speaker.say(text, { accent, voiceName, ...(rate ? { rate } : {}) }) : toast('เครื่องนี้ไม่มีเสียงอ่าน'));
-  return {
-    say, stop: () => speaker.stop(),
-    listen: (text, label = '🔊') => h('span', { class: 'row listen' },
-      btn(label, () => say(text), 'small', { 'data-listen': '', 'aria-label': `ฟัง: ${text}` }),
-      btn('🐢', () => say(text, RATE_SLOW), 'small', { 'data-slow': '', 'aria-label': `ฟังช้า: ${text}` })),
-  };
-}
+const voice = () => makeVoice(onLeave);
 
 /* ================= หน้าแรก ================= */
 function lessonList(plan, lessons, rows, track) {
@@ -108,6 +97,7 @@ async function home(root) {
   add(root,
     h('h1', {}, 'บทเรียน'),
     notice('', 'ต้องทำอะไรวันนี้ดูที่ ', link('หน้าวันนี้', '#/'), ' · ไต่ทีละบท: รับคำและวลีเข้าก่อน แล้วค่อยฝึกใช้ · ตัวอย่างกับข้อฝึกในบทเดียวกันใช้คำชุดเดียวกันเสมอ · ตัวช่วยลดลงทีละขั้นจนเขียน/พูดได้เอง'),
+    h('p', {}, link('💎 วลี C1: เริ่มจากเจตนา เลือกโครง แล้วเติมคำ', '#/phrases', 'btn')),
     speakMap(pos),
     card('สายเขียน — คำศัพท์ C1 ทีละชุด',
       h('p', { class: 'muted' }, `ผ่านแล้ว ${doneW}/${WRITE_LESSONS.length} บท · ข้อฝึกตรวจในเครื่อง ไม่ใช้เครดิต`),

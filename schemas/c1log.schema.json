@@ -199,7 +199,11 @@
         "skip",
         "dictation",
         "shadow",
-        "vocab"
+        "vocab",
+        "learn",
+        "fill",
+        "recall",
+        "use"
       ],
       "description": "lesson: ขั้นของบท (words…build = ขั้นย่อย 1–5 ของบทพูด, skip = ข้ามขั้น of ไว้)"
     },
@@ -250,9 +254,11 @@
     "skill": {
       "enum": [
         "listen",
-        "read"
+        "read",
+        "write",
+        "speak"
       ],
-      "description": "path: ทักษะของขั้นย่อย"
+      "description": "path: ทักษะของขั้นย่อย · lesson phrase: นับเป็นทักษะเขียนหรือพูด"
     },
     "itemId": {
       "type": "string",
@@ -278,8 +284,19 @@
       "description": "lesson task: ส่งแล้วแต่ AI ใช้ไม่ได้"
     },
     "self": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "description": "lesson task (v22): ด่านตรวจเอง { found, left: จำนวนที่ตัวเตือนในเครื่องพบก่อน/หลังแก้ แยกชนิด, changed, secs }"
+    },
+    "track": {
+      "enum": [
+        "write",
+        "speak",
+        "phrase"
+      ],
+      "description": "lesson: สายของบทเรียน (phrase = วลี C1 v23)"
     }
   }
 }

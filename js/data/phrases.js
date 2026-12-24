@@ -1,0 +1,221 @@
+// สายวลี C1 (v23): เริ่มจาก "เจตนา" → เลือกโครง → เติมคำง่าย ๆ ของตัวเอง ไม่แปลจากไทยทีละคำ
+// แต่ละเจตนามีฉบับเขียน 2 โครง และฉบับพูด 1–2 โครง ให้สลับใช้ ไม่ใช้โครงเดียวซ้ำ
+// โครง: t = แสดงผล (___ = ช่องเติม) · slots = ชนิดของแต่ละช่อง · m = แบบที่ยอมรับ ({a|b} เลือกได้ {a|} ไม่มีก็ได้) ถ้าไม่ใส่ใช้ t
+// ชนิดช่อง: np คำนามหรือ -ing · n คำนาม · ing กริยา -ing · v1 กริยาช่อง 1 · cl ประโยคเต็ม · sv1 ประธาน + กริยาช่อง 1 · sv3 ประธาน + กริยาช่อง 3
+//           vs กริยาที่ตรงกับประธาน/เวลา · adjcl คุณศัพท์ + ประธาน + be · npcl คำนาม -ing หรือ how/whether… · rest ส่วนที่เหลือของประโยค
+// ประโยคทั้งหมดผู้พัฒนาเขียนเอง ระดับ C1 เป็นค่าประมาณของโครง ไม่ใช่ของศัพท์ในช่อง
+
+export const SLOT_TH = { np: 'คำนาม หรือกริยา -ing', n: 'คำนาม', ing: 'กริยา -ing', v1: 'กริยาช่องที่ 1', cl: 'ประโยคเต็ม (ประธาน + กริยา)', main: 'ประโยคเต็ม (ประธาน + กริยา)', sv1: 'ประธาน + กริยาช่องที่ 1', sv3: 'ประธาน + กริยาช่องที่ 3',
+  vs: 'กริยา (ผันให้ตรง เช่น makes, slows)', adjcl: 'คุณศัพท์ + ประธาน + is/are', npcl: 'คำนาม, -ing หรือ how/whether…', rest: 'ส่วนที่เหลือของประโยค' };
+export const PHRASE_STEPS = [
+  { key: 'learn', no: 1, th: 'รู้จักโครง', min: 12, need: 5, rule: 'เลือกรูปที่เติมในช่องถูก 5 จาก 6 ข้อ' },
+  { key: 'fill', no: 2, th: 'เติมคำที่ให้มา', min: 15, need: 6, rule: 'เขียนทั้งประโยคถูก 6 จาก 8 ข้อ (ดูเฉลยไม่นับ)' },
+  { key: 'own', no: 3, th: 'เรื่องจริงของฉัน', min: 12, need: 4, rule: 'เขียนเรื่องของตัวเองครบ 4 เจตนา ใช้โครงถูกรูป' },
+  { key: 'recall', no: 4, th: 'เห็นแค่เจตนา', min: 12, need: 4, rule: 'เขียนหรือพูดทั้งประโยคจากเจตนาภาษาไทย 4 จาก 6 ข้อ โดยไม่เห็นโครง' },
+  { key: 'use', no: 5, th: 'ใช้จริง', min: 15, need: 1, rule: 'เขียน 40–60 คำ หรือพูด 30 วินาที (30 คำขึ้นไป) ใช้โครงของบทอย่างน้อย 2 โครง แล้วส่งตรวจ' },
+];
+export const USE_FRAMES = 2; export const USE_SECONDS = 30; export const USE_WORDS = 30;
+
+/** แผน 12 บท (เปิดแล้ว 4 บท) · โครง C1 เดิมใน Frame Lab จะย้ายเข้าบทที่ตรงเจตนา */
+export const PHRASE_PLAN = ['แสดงจุดยืน', 'บอกผลกระทบ', 'ยอมรับแล้วแย้ง', 'เน้นประเด็น', 'อธิบายสาเหตุ', 'เปรียบเทียบ', 'ยกหลักฐานและตัวอย่าง', 'บอกแนวโน้ม', 'วางเงื่อนไข', 'เสนอทางแก้', 'ขอร้องและปฏิเสธอย่างสุภาพ', 'สรุปและย้ำ'];
+
+const F = (t, slots, m) => ({ t, slots, m: m || t });
+const Q = (cell, stem, options, answer, why) => ({ cell, stem, options, answer, why });
+const G = (cell, f, th, give, need, model) => ({ cell, f, th, give, need, model });
+const R = (cell, th, keys, w, s, ks) => ({ cell, th, keys, w, s, ...(ks ? { ks } : {}) });
+
+export const PHRASE_LESSONS = [
+  { id: 'p1', no: 1, title: 'แสดงจุดยืน', goal: 'บอกว่าเห็นด้วย ไม่เห็นด้วย หรือสงสัย ด้วยน้ำหนักที่พอดี แทน I agree / I don\'t agree / I think',
+    cells: [
+      { id: 'agree', intent: 'เห็นด้วยอย่างชัดเจน', b1: 'I totally agree with starting school later.', th: 'ควรเริ่มเรียนสายขึ้น',
+        w: [F('There is a strong case for ___.', ['np'], 'there is a {very|} strong case for ___'), F('There is much to be said for ___.', ['np'], 'there is {much|a lot} to be said for ___')],
+        s: [F('I\'m all for ___.', ['np']), F('I\'m totally in favour of ___.', ['np'], 'i\'m {totally|completely|} in {favour|favor} of ___')],
+        ew: 'There is a strong case for starting school later.', es: 'I\'m all for starting school later.', note: 'หลัง for เป็นคำนามหรือ -ing (starting) ไม่ใช่ to start' },
+      { id: 'disagree', intent: 'ไม่เห็นด้วยอย่างสุภาพ', b1: 'I don\'t agree with spending a lot on a party.', th: 'ไม่ควรใช้เงินเยอะกับงานเลี้ยง',
+        w: [F('It is difficult to justify ___.', ['np'], 'it is {very|} {difficult|hard} to justify ___'), F('There is little to be gained from ___.', ['np'], 'there is {very|} little to be gained {from|by} ___')],
+        s: [F('I can\'t really see the point of ___.', ['np'], 'i can\'t {really|} see the point {of|in} ___'), F('I\'m not a big fan of ___.', ['np'], 'i\'m not a {big|huge|} fan of ___')],
+        ew: 'It is difficult to justify spending so much on a party.', es: 'I can\'t really see the point of spending that much on a party.', note: 'หลัง justify, from, of ใช้คำนามหรือ -ing (spending)' },
+      { id: 'doubt', intent: 'สงสัย ยังไม่เชื่อว่าจริง', b1: 'I don\'t think more homework helps students.', th: 'การบ้านที่มากขึ้นอาจไม่ช่วยนักเรียน',
+        w: [F('It is questionable whether ___.', ['cl']), F('I am not convinced that ___.', ['cl'], 'i am not {entirely|fully|} convinced {that|} ___')],
+        s: [F('I\'m not so sure that ___.', ['cl'], 'i\'m not {so|really|} sure {that|} ___')],
+        ew: 'It is questionable whether more homework helps students.', es: 'I\'m not so sure that more homework helps students.', note: 'หลัง whether / that ต้องเป็นประโยคเต็ม และไม่ใส่ not ซ้ำ เพราะโครงบอกความสงสัยอยู่แล้ว' },
+      { id: 'claim', intent: 'บอกความเห็นของเราที่พร้อมอธิบาย', b1: 'I think good teachers are more important than new buildings.', th: 'ครูที่ดีสำคัญกว่าอาคารใหม่',
+        w: [F('I would argue that ___.', ['cl'], 'i would argue {that|} ___'), F('I am firmly of the view that ___.', ['cl'], 'i am {firmly|} of the view that ___')],
+        s: [F('The way I see it, ___.', ['cl'])],
+        ew: 'I would argue that good teachers matter more than new buildings.', es: 'The way I see it, good teachers matter more than new buildings.', note: 'ตามด้วยประโยคเต็ม แล้วต่อด้วยเหตุผลเสมอ' },
+    ],
+    quiz: [
+      Q('agree', 'There is a strong case for ___ exams shorter.', ['making', 'make', 'to make', 'made'], 0, 'หลัง for ใช้ -ing'),
+      Q('disagree', 'It is difficult to justify ___ old trees for a car park.', ['cutting down', 'to cut down', 'cut down', 'we cut down'], 0, 'หลัง justify ใช้คำนามหรือ -ing'),
+      Q('doubt', 'It is questionable whether ___.', ['this plan will work', 'this plan working', 'to work this plan', 'this plan'], 0, 'หลัง whether ต้องมีประธานและกริยา'),
+      Q('disagree', 'I can\'t really see the point of ___ two meetings a day.', ['having', 'have', 'to have', 'we have'], 0, 'หลัง of ใช้ -ing'),
+      Q('claim', 'I would argue that ___.', ['small classes are better', 'small classes better', 'being small classes', 'small classes to be better'], 0, 'หลัง that ต้องเป็นประโยคเต็ม'),
+      Q('agree', 'I\'m all for ___ more trees.', ['planting', 'plant', 'to plant', 'we plant'], 0, 'หลัง for ใช้ -ing'),
+    ],
+    fill: [
+      G('agree', 0, 'ควรสอนเรื่องการใช้เงินในโรงเรียน', ['teach', 'money skills', 'at school'], ['teaching', 'money', 'school'], 'There is a strong case for teaching money skills at school.'),
+      G('agree', 1, 'การเดินไปทำงานเป็นเรื่องที่ดี', ['walk', 'to work'], ['walking', 'work'], 'There is much to be said for walking to work.'),
+      G('disagree', 0, 'ไม่ควรห้ามใช้โทรศัพท์ทั้งวัน', ['ban', 'phones', 'all day'], ['banning', 'phones', 'day'], 'It is difficult to justify banning phones all day.'),
+      G('disagree', 1, 'การท่องจำกฎยาว ๆ แทบไม่ได้ประโยชน์', ['memorise', 'long rules'], [['memorising', 'memorizing'], 'rules'], 'There is little to be gained from memorising long rules.'),
+      G('doubt', 0, 'ไม่แน่ว่านักเรียนทุกคนจำเป็นต้องมีปริญญา', ['every student', 'need', 'a university degree'], ['every', 'student', 'needs', 'degree'], 'It is questionable whether every student needs a university degree.'),
+      G('doubt', 1, 'ยังไม่เชื่อว่าหุ่นยนต์จะแทนครูได้', ['robots', 'can', 'replace', 'teachers'], ['robots', 'replace', 'teachers'], 'I am not convinced that robots can replace teachers.'),
+      G('claim', 0, 'การนอนสำคัญกว่าการเรียนพิเศษ', ['sleep', 'be', 'more important than', 'extra classes'], ['sleep', 'is', 'important', 'classes'], 'I would argue that sleep is more important than extra classes.'),
+      G('claim', 1, 'ทุกโรงเรียนควรมีห้องสมุดที่ดี', ['every school', 'should', 'have', 'a good library'], ['every', 'school', 'should', 'have', 'library'], 'I am firmly of the view that every school should have a good library.'),
+    ],
+    own: [['agree', 'นโยบายหรือกิจกรรมหนึ่งในโรงเรียนที่คุณครูเห็นด้วย'], ['disagree', 'เรื่องหนึ่งที่คุณครูไม่เห็นด้วย'], ['doubt', 'เรื่องที่หลายคนเชื่อ แต่คุณครูยังสงสัย'], ['claim', 'ความเห็นของคุณครูเกี่ยวกับการเรียนภาษา']],
+    recall: [
+      R('agree', 'ควรให้นักเรียนเลือกวิชาเอง', [['choose', 'choosing', 'pick', 'picking', 'select', 'selecting', 'choice'], ['subject', 'subjects']], 'There is a strong case for letting students choose their own subjects.', 'I\'m all for letting students choose their own subjects.'),
+      R('disagree', 'ไม่ควรสอบนักเรียนทุกสัปดาห์', [['test', 'tests', 'testing', 'exam', 'exams'], ['week', 'weekly']], 'It is difficult to justify testing students every week.', 'I can\'t really see the point of testing students every week.'),
+      R('doubt', 'แอปอาจไม่ได้ทำให้นักเรียนอ่านมากขึ้น', [['app', 'apps'], ['read', 'reading']], 'It is questionable whether apps will make students read more.', 'I\'m not so sure that apps will make students read more.'),
+      R('claim', 'การฟังสำคัญกว่าการพูด', [['listening', 'listen'], ['speaking', 'speak', 'talking']], 'I would argue that listening is more important than speaking.', 'The way I see it, listening is more important than speaking.'),
+      R('disagree', 'ไม่ควรซื้อคอมพิวเตอร์ใหม่ทุกปี', [['buying', 'buy', 'getting', 'purchasing'], ['computer', 'computers'], ['year', 'yearly', 'annually']], 'There is little to be gained from buying new computers every year.', 'I can\'t really see the point of buying new computers every year.'),
+      R('agree', 'การทำงานจากที่บ้านสัปดาห์ละหนึ่งวันเป็นเรื่องที่ดี', [['working', 'work'], ['home']], 'There is much to be said for working from home one day a week.', 'I\'m all for working from home one day a week.'),
+    ],
+    use: { th: 'โรงเรียนควรเลิกให้การบ้านช่วงปิดเทอมหรือไม่ บอกจุดยืนและเหตุผล', en: 'Should schools stop giving homework in the holidays? Give your view and your reasons.', min: 40, max: 60 } },
+
+  { id: 'p2', no: 2, title: 'บอกผลกระทบ', goal: 'บอกว่าอะไรส่งผลต่ออะไร ทั้งด้านดี ด้านเสีย และผลต่อเนื่อง แทน change a lot / is good for / so',
+    cells: [
+      { id: 'big', intent: 'ส่งผลอย่างมากต่อ…', b1: 'Sleep changes our mood a lot.', th: 'การนอนส่งผลมากต่ออารมณ์ของเรา',
+        w: [F('___ has a profound effect on ___.', ['np', 'n'], '___ {has|have|had|having} a {profound|major|huge|significant} {effect|impact} on ___'), F('___ has far-reaching consequences for ___.', ['np', 'n'], '___ {has|have|had} far-reaching consequences for ___')],
+        s: [F('___ makes a huge difference to ___.', ['np', 'n'], '___ {makes|make|made} a {huge|big|real|massive} difference to ___')],
+        ew: 'Sleep has a profound effect on our mood.', es: 'Sleep makes a huge difference to our mood.', note: 'ประธานเอกพจน์และ -ing ใช้ has / makes · พหูพจน์ใช้ have / make' },
+      { id: 'good', intent: 'ช่วยให้เกิดสิ่งดี', b1: 'Small projects help students do bigger ones later.', th: 'โครงงานเล็ก ๆ ปูทางไปสู่งานที่ใหญ่ขึ้น',
+        w: [F('___ paves the way for ___.', ['np', 'np'], '___ {paves|pave|paved} the way for ___'), F('___ goes a long way towards ___.', ['np', 'ing'], '___ {goes|go|went} a long way {towards|toward|to} ___')],
+        s: [F('Thanks to ___, ___.', ['np', 'cl'])],
+        ew: 'Small projects pave the way for bigger ones.', es: 'Thanks to small projects, students are ready for bigger ones.', note: 'หลัง for ใช้คำนาม หลัง towards ใช้ -ing · Thanks to + คำนาม แล้วตามด้วยประโยคเต็ม' },
+      { id: 'bad', intent: 'เกิดผลเสีย หรือต้องแลกกับบางอย่าง', b1: 'Long hours are bad for family time.', th: 'งานหลายชั่วโมงต้องแลกกับเวลาครอบครัว',
+        w: [F('___ comes at the expense of ___.', ['np', 'np'], '___ {often|sometimes|can|may|} {comes|come|came} at the expense of ___'), F('___ takes a heavy toll on ___.', ['np', 'n'], '___ {often|can|may|} {takes|take|took} {a|its|their} {heavy|} toll on ___')],
+        s: [F('The trouble with ___ is that ___.', ['np', 'cl'], 'the {trouble|problem} with ___ is {that|} ___')],
+        ew: 'Long working hours come at the expense of family time.', es: 'The trouble with long working hours is that you never see your family.', note: 'at the expense of + สิ่งที่เสียไป · is that + ประโยคเต็ม' },
+      { id: 'chain', intent: 'ผลต่อเนื่องเป็นลูกโซ่', b1: 'Students sleep less, so they can\'t concentrate, so they get lower marks.', th: 'นักเรียนนอนน้อย แล้วคะแนนก็ลดลงตาม',
+        w: [F('___, which in turn ___.', ['cl', 'vs'], '___ which in turn ___'), F('As a direct result of ___, ___.', ['np', 'cl'], 'as a {direct|} result of ___, ___')],
+        s: [F('___, which means that ___.', ['cl', 'cl'], '___ which means {that|} ___')],
+        ew: 'Students sleep less, which in turn lowers their marks.', es: 'Students sleep less, which means that they can\'t concentrate.', note: 'which in turn + กริยาเติม -s (lowers) เพราะ which แทนเหตุการณ์ทั้งประโยค' },
+    ],
+    quiz: [
+      Q('big', 'Plastic waste has a profound effect ___ sea life.', ['on', 'to', 'for', 'with'], 0, 'effect / impact คู่กับ on'),
+      Q('big', '___ every day has a profound effect on your vocabulary.', ['Reading', 'Read', 'You read', 'To reading'], 0, 'กริยาที่เป็นประธานใช้ -ing'),
+      Q('good', 'Good planning goes a long way towards ___ stress.', ['reducing', 'reduce', 'reduced', 'reduces'], 0, 'หลัง towards ใช้ -ing'),
+      Q('bad', 'Cheap food often comes at the expense of ___.', ['quality', 'it is low quality', 'to lose quality', 'the quality is low'], 0, 'หลัง of ใช้คำนาม'),
+      Q('chain', 'Buses are often late, which in turn ___ workers late.', ['makes', 'make', 'making', 'to make'], 0, 'which แทนทั้งประโยค นับเป็นเอกพจน์'),
+      Q('good', 'Thanks to ___, we finished early.', ['your help', 'you helped', 'help you', 'you help'], 0, 'Thanks to + คำนาม'),
+    ],
+    fill: [
+      G('big', 0, 'โซเชียลมีเดียส่งผลมากต่อความมั่นใจของวัยรุ่น', ['social media', 'teenagers\' confidence'], ['social', 'media', ['has', 'have'], 'confidence'], 'Social media has a profound effect on teenagers\' confidence.'),
+      G('big', 1, 'การตัดสินใจนี้มีผลกว้างไกลต่อโรงเรียนขนาดเล็ก', ['this decision', 'small schools'], ['decision', 'has', 'small', 'schools'], 'This decision has far-reaching consequences for small schools.'),
+      G('good', 0, 'การฝึกออกเสียงปูทางไปสู่การพูดอย่างมั่นใจ', ['pronunciation practice', 'confident speaking'], ['pronunciation', 'paves', 'confident', 'speaking'], 'Pronunciation practice paves the way for confident speaking.'),
+      G('good', 1, 'คำชมช่วยได้มากในการสร้างความมั่นใจ', ['praise', 'build', 'confidence'], ['praise', 'goes', 'building', 'confidence'], 'Praise goes a long way towards building confidence.'),
+      G('bad', 0, 'ความเร็วมักต้องแลกกับความถูกต้อง', ['speed', 'accuracy'], ['speed', ['comes', 'come'], 'accuracy'], 'Speed often comes at the expense of accuracy.'),
+      G('bad', 1, 'อากาศเสียทำร้ายสุขภาพของเด็กอย่างหนัก', ['dirty air', 'children\'s health'], ['air', ['takes', 'take'], 'health'], 'Dirty air takes a heavy toll on children\'s health.'),
+      G('chain', 0, 'ความร้อนทำให้นักเรียนเหนื่อย แล้วก็เรียนรู้ช้าลง', ['the heat', 'make', 'students tired', 'slow down', 'their learning'], ['heat', 'makes', 'tired', 'slows', 'learning'], 'The heat makes students tired, which in turn slows down their learning.'),
+      G('chain', 1, 'ผลโดยตรงจากถนนใหม่คือร้านค้าในพื้นที่คนเยอะขึ้น', ['the new road', 'local shops', 'be', 'busier'], ['new', 'road', 'shops', ['are', 'were'], 'busier'], 'As a direct result of the new road, local shops are busier.'),
+    ],
+    own: [['big', 'สิ่งหนึ่งที่ส่งผลมากต่อนักเรียนของคุณครู'], ['good', 'สิ่งเล็ก ๆ ที่ช่วยให้ห้องเรียนดีขึ้น'], ['bad', 'สิ่งที่ดี แต่ต้องแลกกับบางอย่าง'], ['chain', 'ปัญหาหนึ่งที่ทำให้เกิดปัญหาต่อไป']],
+    recall: [
+      R('big', 'ครูคนแรก → ทัศนคติต่อภาษาอังกฤษ', [['teacher', 'teachers'], ['attitude', 'attitudes', 'feeling', 'feelings', 'english']], 'Your first teacher has a profound effect on your attitude to English.', 'Your first teacher makes a huge difference to your attitude to English.'),
+      R('good', 'การอ่านนิทาน → การเรียนรู้ในอนาคต', [['reading', 'story', 'stories', 'tales'], ['learning', 'learn', 'future']], 'Reading stories paves the way for future learning.', 'Thanks to stories, children learn to read faster.'),
+      R('bad', 'ห้องเรียนขนาดใหญ่ → นักเรียนได้รับความสนใจน้อยลง', [['classes', 'class', 'classrooms'], ['attention', 'care', 'time']], 'Large classes come at the expense of individual attention.', 'The trouble with large classes is that students get less attention.'),
+      R('chain', 'น้ำมันแพง → ค่าขนส่งเพิ่ม → อาหารแพงขึ้น', [['fuel', 'oil', 'petrol', 'gas'], ['food'], ['price', 'prices', 'cost', 'costs', 'expensive']], 'High fuel prices raise transport costs, which in turn makes food more expensive.', 'Fuel is expensive, which means that food costs more too.'),
+      R('big', 'เสียงดัง → สมาธิของนักเรียน', [['noise', 'noisy'], ['concentration', 'focus', 'attention', 'concentrate']], 'Noise has a profound effect on students\' concentration.', 'Noise makes a huge difference to students\' concentration.'),
+      R('bad', 'ความเครียด → สุขภาพ', [['stress'], ['health']], 'Stress takes a heavy toll on your health.', 'The trouble with stress is that it damages your health.'),
+    ],
+    use: { th: 'เทคโนโลยีเปลี่ยนงานของครูอย่างไร บอกผลดี ผลเสีย และผลต่อเนื่อง', en: 'How has technology changed teachers\' work? Describe its effects.', min: 40, max: 60 } },
+
+  { id: 'p3', no: 3, title: 'ยอมรับแล้วแย้ง', goal: 'แสดงว่าเข้าใจอีกฝ่ายก่อน แล้วค่อยเสนอประเด็นของเรา แทน It is true, but…',
+    cells: [
+      { id: 'true', intent: 'ยอมรับว่าจริง แต่มีประเด็นอื่น', b1: 'Exams are stressful, but they show what students know.', th: 'สอบเครียดจริง แต่ก็บอกได้ว่านักเรียนรู้อะไร',
+        w: [F('While it is true that ___, ___.', ['cl', 'cl']), F('Granted, ___, but ___.', ['cl', 'cl'], 'granted, ___ but ___')],
+        s: [F('That\'s true up to a point, but ___.', ['cl'], 'that\'s true up to a point but ___'), F('Fair enough, but ___.', ['cl'], 'fair enough but ___')],
+        ew: 'While it is true that exams are stressful, they show what students know.', es: 'That\'s true up to a point, but exams show what students know.', note: 'ใช้ While แล้วไม่ต้องมี but · ฉบับพูดใช้ตอบต่อจากสิ่งที่คนอื่นเพิ่งพูด' },
+      { id: 'despite', intent: 'มีข้อเสีย แต่ก็ยัง…', b1: 'The system has problems, but it works well.', th: 'ระบบมีข้อเสีย แต่ก็ใช้งานได้ดี',
+        w: [F('For all ___, ___.', ['n', 'cl']), F('Despite ___, ___.', ['np', 'cl'], '{despite|in} {spite|} {of|} ___, ___')],
+        s: [F('Even with ___, ___.', ['np', 'cl'])],
+        ew: 'For all its faults, the system works well.', es: 'Even with all its problems, the system works well.', note: 'For all / Despite / Even with + คำนาม (ไม่ใช่ประโยค) แล้วใส่ลูกน้ำก่อนประโยคหลัก' },
+      { id: 'however', intent: 'ไม่ว่าจะ…แค่ไหน ก็ยัง…', b1: 'Technology is very useful, but it cannot replace teachers.', th: 'เทคโนโลยีมีประโยชน์แค่ไหนก็แทนครูไม่ได้',
+        w: [F('However ___, ___.', ['adjcl', 'main']), F('No matter how ___, ___.', ['adjcl', 'main'])],
+        s: [F('No matter how ___, ___.', ['adjcl', 'main'])],
+        ew: 'However useful technology is, it cannot replace teachers.', es: 'No matter how useful technology is, it can\'t replace teachers.', note: 'ลำดับคำ: คุณศัพท์ + ประธาน + is (useful technology is) ไม่ใช่ technology is useful' },
+      { id: 'see', intent: 'เข้าใจเหตุผลของอีกฝ่าย แต่ไม่เห็นด้วย', b1: 'I understand why people like online classes, but I like real ones.', th: 'เข้าใจว่าทำไมคนชอบเรียนออนไลน์ แต่การคุยกันต่อหน้ายังสำคัญ',
+        w: [F('It is easy to see why ___. However, ___.', ['cl', 'cl'], 'it is easy to see why ___. {however|nevertheless}, ___'), F('There is some truth in the claim that ___, but ___.', ['cl', 'cl'], 'there is some truth in the {claim|idea|view} that ___ but ___')],
+        s: [F('I can see why ___, but ___.', ['cl', 'cl'], 'i can see why ___ but ___')],
+        ew: 'It is easy to see why people like online classes. However, talking face to face still matters.', es: 'I can see why people like online classes, but talking face to face still matters.', note: 'หลัง why ใช้ลำดับประโยคบอกเล่า (why people like) ไม่ใช่คำถาม (why do people like)' },
+    ],
+    quiz: [
+      Q('true', 'While it is true that homes are expensive, ___.', ['many people still buy them', 'but many people still buy them', 'many people still buying them', 'still buy them'], 0, 'มี While แล้วไม่ใส่ but'),
+      Q('despite', 'For all ___, the city is still beautiful.', ['its traffic', 'it has traffic', 'there is traffic', 'traffic is bad'], 0, 'For all + คำนาม'),
+      Q('however', 'However ___, we should listen to them.', ['young they are', 'they are young', 'are they young', 'young'], 0, 'คุณศัพท์ + ประธาน + กริยา'),
+      Q('despite', 'Despite ___ late, she stayed calm.', ['being', 'was', 'she was', 'be'], 0, 'Despite + -ing หรือคำนาม'),
+      Q('however', 'No matter how ___, keep trying.', ['hard it is', 'it is hard', 'is it hard', 'hard is'], 0, 'how + คุณศัพท์ + ประธาน + กริยา'),
+      Q('see', 'It is easy to see why ___. However, the cost is too high.', ['people want it', 'do people want it', 'people wanting it', 'to want it'], 0, 'หลัง why ใช้ลำดับประโยคบอกเล่า'),
+    ],
+    fill: [
+      G('true', 0, 'จริงที่โรงเรียนเล็กมีครูน้อย แต่นักเรียนได้รับการดูแลดี', ['small schools', 'have', 'few teachers', 'students', 'get', 'good care'], ['small', 'schools', 'have', 'few', 'students', 'get', 'care'], 'While it is true that small schools have few teachers, students get good care.'),
+      G('true', 1, 'ยอมรับว่ารถไฟช้า แต่ปลอดภัย', ['trains', 'be', 'slow', 'they', 'be', 'safe'], ['trains', 'are', 'slow', 'safe'], 'Granted, trains are slow, but they are safe.'),
+      G('despite', 0, 'มีประสบการณ์มาก แต่เขาก็ยังถามคำถาม', ['his experience', 'he', 'still', 'ask', 'questions'], ['experience', 'still', 'asks', 'questions'], 'For all his experience, he still asks questions.'),
+      G('despite', 1, 'แม้จะเหนื่อย เธอก็ทำงานเสร็จ', ['be', 'tired', 'she', 'finish', 'the work'], ['being', 'tired', 'she', ['finished', 'finishes'], 'work'], 'Despite being tired, she finished the work.'),
+      G('however', 0, 'แผนดีแค่ไหนก็ต้องใช้เวลา', ['good', 'the plan', 'be', 'it', 'need', 'time'], ['good', 'plan', 'is', 'needs', 'time'], 'However good the plan is, it needs time.'),
+      G('however', 1, 'ไม่ว่าเราจะยุ่งแค่ไหน เราก็ต้องพัก', ['busy', 'we', 'be', 'we', 'need', 'rest'], ['busy', 'we', 'are', 'need', 'rest'], 'No matter how busy we are, we need rest.'),
+      G('see', 0, 'เข้าใจว่าทำไมผู้ปกครองกังวล แต่นักเรียนต้องได้ลองผิดบ้าง', ['parents', 'worry', 'students', 'need to', 'make mistakes'], ['parents', 'worry', 'students', 'need', 'mistakes'], 'It is easy to see why parents worry. However, students need to make mistakes.'),
+      G('see', 1, 'มีส่วนจริงที่ว่าหนังสือแพง แต่ห้องสมุดเข้าฟรี', ['books', 'be', 'expensive', 'libraries', 'be', 'free'], ['books', 'are', 'expensive', 'libraries', 'free'], 'There is some truth in the claim that books are expensive, but libraries are free.'),
+    ],
+    own: [['true', 'เรื่องที่คนบ่นบ่อยในโรงเรียน แต่คุณครูเห็นว่ามีข้อดี'], ['despite', 'สิ่งที่มีข้อเสีย แต่คุณครูยังชอบ'], ['however', 'สิ่งที่ยากหรือยุ่ง แต่ยังต้องทำ'], ['see', 'ความเห็นของคนอื่นที่คุณครูเข้าใจ แต่ไม่เห็นด้วย']],
+    recall: [
+      R('true', 'การเรียนมีค่าใช้จ่ายสูง แต่การศึกษาเปลี่ยนชีวิตได้', [['expensive', 'cost', 'costs', 'fees'], ['education', 'studying', 'learning'], ['life', 'lives']], 'While it is true that studying is expensive, education can change lives.', 'That\'s true up to a point, but education can change lives.', [['education', 'studying', 'learning'], ['life', 'lives']]),
+      R('despite', 'แอปนี้มีปัญหา แต่ยังมีประโยชน์', [['app'], ['useful', 'helpful', 'helps', 'help']], 'For all its problems, the app is still useful.', 'Even with all its problems, the app is still useful.'),
+      R('however', 'ข้อสอบยากแค่ไหน คุณก็ผ่านได้', [['difficult', 'hard', 'tough'], ['exam', 'test'], ['pass']], 'However difficult the exam is, you can pass it.', 'No matter how difficult the exam is, you can pass it.'),
+      R('see', 'เข้าใจว่าทำไมนักเรียนแปลจากไทย แต่มันทำให้ช้า', [['translate', 'translating', 'translation'], ['slow', 'slows', 'slower', 'slowly']], 'It is easy to see why students translate from Thai. However, it slows them down.', 'I can see why students translate from Thai, but it slows them down.'),
+      R('true', 'รถยนต์ไฟฟ้าแพง แต่ประหยัดเงินในระยะยาว', [['electric'], ['expensive', 'cost'], ['save', 'saves', 'saving', 'cheaper']], 'While it is true that electric cars are expensive, they save money in the long run.', 'Fair enough, but electric cars save money in the long run.', [['electric'], ['save', 'saves', 'saving', 'cheaper']]),
+      R('however', 'ครูเก่งแค่ไหน นักเรียนก็ต้องฝึกเอง', [['teacher', 'teachers'], ['practise', 'practice', 'practising', 'practicing']], 'However good the teacher is, students must practise on their own.', 'No matter how good the teacher is, students have to practise on their own.'),
+    ],
+    use: { th: 'ควรให้นักเรียนใช้โทรศัพท์ในห้องเรียนหรือไม่ ยอมรับเหตุผลของอีกฝ่ายก่อน แล้วบอกความเห็นของคุณครู', en: 'Should students use phones in class? Accept the other side first, then give your view.', min: 40, max: 60 } },
+
+  { id: 'p4', no: 4, title: 'เน้นประเด็น', goal: 'ทำให้ผู้อ่านเห็นว่าประเด็นไหนสำคัญที่สุด แทนการใช้ very important ซ้ำ ๆ',
+    cells: [
+      { id: 'most', intent: 'บอกว่าอะไรสำคัญที่สุด', b1: 'Regular practice is very important.', th: 'สิ่งที่สำคัญที่สุดคือการฝึกสม่ำเสมอ',
+        w: [F('What matters most is ___.', ['npcl']), F('Of particular importance is ___.', ['npcl'], 'of {particular|great|special} importance is ___')],
+        s: [F('The thing that really matters is ___.', ['npcl'], 'the thing that {really|} matters {most|} is ___')],
+        ew: 'What matters most is regular practice.', es: 'The thing that really matters is regular practice.', note: 'หลัง is ใช้คำนาม -ing หรือ how/whether + ประโยค' },
+      { id: 'notbut', intent: 'ไม่ใช่ A แต่เป็น B', b1: 'Money is not the problem. Time is the problem.', th: 'ปัญหาไม่ใช่เงิน แต่เป็นเวลา',
+        w: [F('The issue is not so much ___ as ___.', ['np', 'np'], 'the {issue|problem|question} is not so much ___ as ___'), F('It is not ___ but ___ that ___.', ['np', 'np', 'rest'])],
+        s: [F('It\'s not about ___, it\'s about ___.', ['np', 'np'], 'it\'s not about ___ it\'s about ___')],
+        ew: 'The issue is not so much money as time.', es: 'It\'s not about money, it\'s about time.', note: 'สองช่องต้องเป็นรูปเดียวกัน (คำนามกับคำนาม, -ing กับ -ing) · not so much คู่กับ as ไม่ใช่ but' },
+      { id: 'rarely', intent: 'เน้นว่าแทบไม่เกิดขึ้น', b1: 'Students do not often read for pleasure.', th: 'นักเรียนแทบไม่ได้อ่านเพื่อความสนุกเลย',
+        w: [F('Rarely do ___.', ['sv1'], 'rarely {do|does|did} ___'), F('Never before have ___.', ['sv3'], 'never before {have|has|had} ___')],
+        s: [F('You hardly ever see ___.', ['np'], '{you|we|i} hardly ever see ___')],
+        ew: 'Rarely do students read for pleasure.', es: 'You hardly ever see students reading for pleasure.', note: 'ขึ้นต้นด้วย Rarely / Never before แล้วกริยาช่วย (do, have) มาก่อนประธาน เหมือนคำถาม' },
+      { id: 'only', intent: 'ต้อง…เท่านั้น จึงจะ…', b1: 'Students can speak well only if they practise.', th: 'ต้องฝึกเท่านั้นจึงจะพูดเก่ง',
+        w: [F('Only by ___ can ___.', ['ing', 'sv1'], 'only by ___ {can|will} ___'), F('Only when ___ can ___.', ['cl', 'sv1'], 'only when ___ {can|will} ___')],
+        s: [F('The only way to ___ is to ___.', ['v1', 'v1'], 'the only way to ___ is {to|by} ___')],
+        ew: 'Only by practising can students become good speakers.', es: 'The only way to become a good speaker is to practise.', note: 'can มาก่อนประธาน (can students) ไม่ใช่ students can' },
+    ],
+    quiz: [
+      Q('most', 'What matters most is ___ a good example.', ['setting', 'set', 'we set', 'to setting'], 0, 'หลัง is ใช้ -ing หรือคำนาม'),
+      Q('rarely', 'Rarely ___ teachers have a quiet day.', ['do', 'are', 'have', 'that'], 0, 'Rarely + do + ประธาน + กริยาช่องที่ 1'),
+      Q('only', 'Only by working together ___ this problem.', ['can we solve', 'we can solve', 'we solve', 'can solve we'], 0, 'can มาก่อนประธาน'),
+      Q('rarely', 'Never before ___ so many visitors.', ['have we had', 'we have had', 'we had', 'have had we'], 0, 'have มาก่อนประธาน'),
+      Q('notbut', 'The issue is not so much price ___ quality.', ['as', 'but', 'than', 'and'], 0, 'not so much … as …'),
+      Q('only', 'The only way to learn a language is ___ it.', ['to use', 'use', 'used', 'that use'], 0, 'The only way to … is to …'),
+    ],
+    fill: [
+      G('most', 0, 'สิ่งที่สำคัญที่สุดคือการฟังนักเรียน', ['listen to', 'students'], ['listening', 'to', 'students'], 'What matters most is listening to students.'),
+      G('most', 1, 'ที่สำคัญเป็นพิเศษคือความปลอดภัยของเด็ก', ['children\'s safety'], ['children', 'safety'], 'Of particular importance is children\'s safety.'),
+      G('notbut', 0, 'ปัญหาไม่ใช่ความสามารถ แต่เป็นความมั่นใจ', ['ability', 'confidence'], ['ability', 'confidence'], 'The issue is not so much ability as confidence.'),
+      G('notbut', 1, 'ไม่ใช่อาคาร แต่เป็นครูที่ทำให้โรงเรียนดี', ['buildings', 'teachers', 'make', 'a school good'], ['buildings', 'teachers', 'make', 'school', 'good'], 'It is not buildings but teachers that make a school good.'),
+      G('rarely', 0, 'คนแทบไม่อ่านกฎทั้งหมด', ['people', 'read', 'all the rules'], ['people', 'read', 'rules'], 'Rarely do people read all the rules.'),
+      G('rarely', 1, 'ไม่เคยมียุคไหนที่นักเรียนใช้เทคโนโลยีมากขนาดนี้', ['students', 'use', 'so much technology'], ['students', 'used', 'technology'], 'Never before have students used so much technology.'),
+      G('only', 0, 'ต้องอ่านเยอะ ๆ เท่านั้น เราจึงจะเขียนได้ดีขึ้น', ['read', 'a lot', 'we', 'write', 'better'], ['reading', 'lot', 'we', 'write', 'better'], 'Only by reading a lot can we write better.'),
+      G('only', 1, 'เมื่อนักเรียนรู้สึกปลอดภัยเท่านั้น จึงจะกล้าพูด', ['students', 'feel', 'safe', 'they', 'speak', 'freely'], ['students', 'feel', 'safe', 'they', 'speak', 'freely'], 'Only when students feel safe can they speak freely.'),
+    ],
+    own: [['most', 'สิ่งที่สำคัญที่สุดในการสอนของคุณครู'], ['notbut', 'ปัญหาหนึ่งที่คนมักเข้าใจสาเหตุผิด'], ['rarely', 'สิ่งที่แทบไม่ได้เห็นในโรงเรียน'], ['only', 'วิธีเดียวที่จะทำเรื่องหนึ่งให้สำเร็จ']],
+    recall: [
+      R('most', 'ความสัมพันธ์ที่ดีกับนักเรียน', [['relationship', 'relationships'], ['student', 'students']], 'What matters most is a good relationship with your students.', 'The thing that really matters is a good relationship with your students.'),
+      R('notbut', 'ไม่ใช่ความเร็ว แต่เป็นความถูกต้อง', [['speed', 'fast'], ['accuracy', 'accurate', 'correct']], 'The issue is not so much speed as accuracy.', 'It\'s not about speed, it\'s about accuracy.'),
+      R('rarely', 'ครูแทบไม่มีเวลาพัก', [['teacher', 'teachers'], ['rest', 'resting', 'break', 'breaks', 'relax', 'relaxing']], 'Rarely do teachers have time to rest.', 'You hardly ever see teachers taking a break.'),
+      R('only', 'ต้องทำงานเป็นทีมเท่านั้น จึงจะทำโครงการเสร็จ', [['team', 'together', 'teamwork'], ['project']], 'Only by working as a team can we finish the project.', 'The only way to finish the project is to work as a team.'),
+      R('most', 'การฝึกทุกวัน', [['practice', 'practise', 'practising', 'practicing'], ['daily', 'day', 'regular', 'every']], 'What matters most is daily practice.', 'The thing that really matters is daily practice.'),
+      R('only', 'ต้องกล้าพูดผิดเท่านั้น จึงจะเก่งขึ้น', [['mistake', 'mistakes'], ['improve', 'better', 'learn']], 'Only by making mistakes can you improve.', 'The only way to improve is to make mistakes.'),
+    ],
+    use: { th: 'อะไรสำคัญที่สุดในการเรียนภาษาให้เก่ง', en: 'What does it really take to learn a language well?', min: 40, max: 60 } },
+];
+export const findPhraseLesson = (id) => PHRASE_LESSONS.find((l) => l.id === id);
+export const framesOf = (cell, mode) => (mode === 's' ? cell.s : cell.w);

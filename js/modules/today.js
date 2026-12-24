@@ -9,6 +9,7 @@ import { refresh } from '../router.js';
 import { dueRedo } from '../habits-engine.js';
 import { currentFocus } from '../habits-api.js';
 import { findHabit } from '../data/habits.js';
+import { nextPhrase } from '../phrase-engine.js';
 import { loadToday, useRestDay, cancelRestDay, listTh, repaintDay } from '../day-ui.js';
 
 export const title = 'วันนี้';
@@ -53,6 +54,7 @@ export function historyStrip(o) {
 
 export async function render(root) {
   const [o, cfg, sessions, vault, drills, pron, errors, focus] = await Promise.all([loadToday(14), loadConfig(), getAll('sessions'), getAll('vault'), getAll('drills'), getAll('pronwords'), getAll('errors'), currentFocus()]);
+  const phrase = nextPhrase(await getAll('c1log'));
   const today = todayISO();
   const due = [[dueRedo(errors, today).length, 'ประโยคที่เคยเขียนผิด', '#/habits/redo'], [drills.filter((d) => d.due <= today).length, 'ประโยคฝึกพูด', '#/drill'], [vault.filter((c) => isDue(c)).length, 'วลีในคลัง', '#/vault'], [pron.filter((c) => c.due <= today).length, 'คำออกเสียงยาก', '#/pron']].filter((x) => x[0]);
   const weekFrom = addDays(today, -6);
@@ -68,6 +70,7 @@ export async function render(root) {
     hero(o, cfg),
     h('ul', { class: 'skills4' }, order.map((id) => skillCard(o.skills.find((s) => s.id === id)))),
     due.length > 0 && card(null, h('p', { class: 'due' }, h('strong', {}, '🔄 ถึงกำหนดทบทวน '), due.map(([n, th, href], i) => [i ? ' · ' : '', link(`${th} ${n}`, href)]), h('small', { class: 'muted' }, ' · ทวน 5–10 นาทีก่อนเริ่มเรียนจะจำได้นานกว่า'))),
+    phrase && !o.rest && h('p', { class: 'focus-line', 'data-phraseline': '' }, '💎 ใช้แทนทักษะเขียนหรือพูดวันนี้ได้: ', link(`วลี C1 บท ${phrase.lesson.no} ${phrase.lesson.title} · ขั้น ${phrase.step.no} ${phrase.step.th}`, phrase.href)),
     h('p', { class: 'focus-line', 'data-focusline': '' }, '🎯 จุดเน้นไวยากรณ์สัปดาห์นี้: ', link(focus.ids.map((id) => findHabit(id).th).join(' และ '), '#/habits')),
     card('14 วันล่าสุด', historyStrip(o),
       h('p', { class: 'muted' }, h('strong', {}, `ครบ 4 ทักษะติดกัน ${o.streak} วัน`), ` · 7 วันล่าสุดฝึก ${fmtNum(weekH, 1)} ชม. · แต่ละวันมี 4 ช่อง: ฟัง พูด อ่าน เขียน กดดูผลของวันนั้นได้`),

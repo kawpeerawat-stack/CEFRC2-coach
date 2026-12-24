@@ -173,7 +173,7 @@ export function writingPieces(data) {
     else if (self?.found) out.push({ day, words: n, by: self.found, ai: false });
   };
   for (const s of data.submissions || []) if (s.module === 'short' && (s.version || 1) === 1) one(s.day, s.short?.words || words(s.text), s.short?.check, s.short?.self);
-  for (const r of data.c1log || []) if (r.kind === 'lesson' && r.text && (r.track === 'write' || r.track === 'phrase')) one(toISO(new Date(r.createdAt)), r.words || words(r.text), r.check, r.self);
+  for (const r of data.c1log || []) if (r.kind === 'lesson' && r.text && (r.track === 'write' || (r.track === 'phrase' && r.step === 'use' && r.skill === 'write'))) one(toISO(new Date(r.createdAt)), r.words || words(r.text), r.check, r.self);
   return out.sort((a, b) => a.day.localeCompare(b.day));
 }
 const sum = (list) => { const w = list.reduce((a, p) => a + p.words, 0); const by = {}; list.forEach((p) => Object.entries(p.by).forEach(([k, n]) => { by[k] = (by[k] || 0) + n; })); return { pieces: list.length, words: w, by }; };
