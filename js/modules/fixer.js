@@ -8,6 +8,7 @@ import { tierPicker } from '../ai/tier.js';
 import { addCard, addError } from '../vault-api.js';
 import { addDrills } from '../drill-api.js';
 import { findTask } from '../data/tasks.js';
+import { PATTERN_HABIT } from '../data/habits.js';
 import { fmtDate } from '../dates.js';
 import { splitSentences, verifyItems, patternStats, patternLabel, patternCategory, MAX_ITEMS, MAX_CHARS, NOTHING_TO_FIX } from '../fixer-engine.js';
 
@@ -50,7 +51,7 @@ function itemCard(it, i, { hide, sourceId, level, drillSource }) {
       }, 'small'),
       btn('เก็บเป็นข้อผิดพลาดที่ต้องระวัง', async (ev) => {
         if (saved.err) return;
-        const { repeated } = await addError({ category: patternCategory(it.pattern), wrong: it.original, correct: it.native || it.fixed, note: `${patternLabel(it.pattern)}${it.thai ? ' — ' + it.thai : ''}`, sourceId });
+        const { repeated } = await addError({ category: patternCategory(it.pattern), wrong: it.original, correct: it.native || it.fixed, note: `${patternLabel(it.pattern)}${it.thai ? ' — ' + it.thai : ''}`, sourceId }, { habit: PATTERN_HABIT[it.pattern] || '' });
         saved.err = true; ev.target.disabled = true;
         toast(repeated ? 'เคยพบแล้ว นับเพิ่ม 1 ครั้ง' : 'เก็บลงคลังข้อผิดพลาดแล้ว');
       }, 'small'),
@@ -87,7 +88,7 @@ function results(out, ctx) {
       let c = 0; let e = 0;
       for (const it of items) {
         if (it.chunk) { const r = await addCard({ chunk: it.chunk, cue: it.cue || 'ใช้แทน: ' + it.original.slice(0, 60), example: it.example || it.native, level: ctx.level, source: 'fixer' }); if (!r.duplicate) c += 1; }
-        await addError({ category: patternCategory(it.pattern), wrong: it.original, correct: it.native || it.fixed, note: `${patternLabel(it.pattern)}${it.thai ? ' — ' + it.thai : ''}`, sourceId: ctx.sourceId }); e += 1;
+        await addError({ category: patternCategory(it.pattern), wrong: it.original, correct: it.native || it.fixed, note: `${patternLabel(it.pattern)}${it.thai ? ' — ' + it.thai : ''}`, sourceId: ctx.sourceId }, { habit: PATTERN_HABIT[it.pattern] || '' }); e += 1;
       }
       ev.target.disabled = true;
       toast(`เก็บแล้ว: วลีใหม่ ${c} · ข้อผิดพลาด ${e}`);

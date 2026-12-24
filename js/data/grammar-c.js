@@ -5,7 +5,7 @@ export const PART_C = [
   { id: 'verbpatterns', th: 'Gerund และ Infinitive', cat: 'grammar',
     tip: 'enjoy / avoid / mind / deny / suggest / finish + V-ing · want / decide / hope / refuse / afford + to V · let / make + คน + V (ไม่มี to) · หลัง preposition ใช้ V-ing · remember / stop / try / regret เปลี่ยนความหมายตามรูปที่ตามมา: remember to do = อย่าลืมทำ, remember doing = จำได้ว่าเคยทำ',
     items: [
-      M("vpt-01", "B1", "I enjoy ___ music in my free time.", ["listen", "to listen", "listening", "listened"], 2, "enjoy (สนุกกับ) + V-ing"),
+      M("vpt-01", "B1", "I enjoy ___ to music in my free time.", ["listen", "to listen", "listening", "listened"], 2, "enjoy (สนุกกับ) + V-ing"),
       M("vpt-02", "B1", "She wants ___ a doctor.", ["be", "to be", "being", "been"], 1, "want (ต้องการ) + to V"),
       M("vpt-03", "B1", "He decided ___ his job.", ["quit", "quitting", "to quit", "quits"], 2, "decide (ตัดสินใจ) + to V"),
       M("vpt-04", "B1", "Would you mind ___ the window?", ["to close", "closing", "close", "closed"], 1, "mind (รังเกียจ/ขัดข้อง) + V-ing"),

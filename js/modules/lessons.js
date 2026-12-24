@@ -29,6 +29,9 @@ import {
   sanitizeLessonSpeak, sanitizeLessonWrite, stepStates, speakPosition,
 } from '../lessons-engine.js';
 
+import { createSelfCheck } from '../self-check.js';
+import { fixList } from '../fix-ui.js';
+import { currentFocus, storeErrors } from '../habits-api.js';
 export const title = 'บทเรียน';
 const BASE = '/lessons';
 const SPEAK_OPTS = { minWords: PASS_WORDS, minChunks: PASS_CHUNKS, needTalks: PASS_TALKS };
@@ -268,25 +271,32 @@ async function taskStep(lesson) {
   const out = h('div');
   const upd = () => { const c = checkTask(ta.value, lesson); meter.textContent = `${c.words} คำ (${t.min}–${t.max}) · ใช้คำของบท ${c.used.length}/${t.need}${c.used.length ? ': ' + c.used.join(', ') : ''}`; };
   ta.addEventListener('input', upd); upd();
+  const focus = await currentFocus();
+  let self = null;
+  const gate = createSelfCheck({ textarea: ta, focus: focus.ids, onDone: (r) => { self = r; gate.close(); go.hidden = false; go.click(); } });
   const go = btn('ตรวจ (AI)', async () => {
     const c = checkTask(ta.value, lesson);
     if (!c.ok) { msg.textContent = !c.lengthOk ? `ความยาวควรอยู่ราว ${t.min}–${t.max} คำ` : `ใช้คำของบทนี้อย่างน้อย ${t.need} คำ`; return; }
-    msg.textContent = ''; go.disabled = true; go.textContent = 'กำลังตรวจ…';
+    msg.textContent = '';
+    if (!self) { go.hidden = true; gate.open(); return; }
+    go.disabled = true; go.textContent = 'กำลังตรวจ…';
     try {
       const raw = await ai.generate('lessonwrite', { lesson, text: ta.value.trim() }, {});
       const r = sanitizeLessonWrite(raw, ta.value, lesson);
-      await put('c1log', { id: uid(), kind: 'lesson', track: 'write', lessonId: lesson.id, step: 'task', text: ta.value.trim(), words: c.words, used: c.used, check: { ...r, isMock: !!raw.isMock }, createdAt: new Date().toISOString() });
+      const row = { id: uid(), kind: 'lesson', track: 'write', lessonId: lesson.id, step: 'task', text: ta.value.trim(), words: c.words, used: c.used, self, check: { ...r, isMock: !!raw.isMock }, createdAt: new Date().toISOString() };
+      await put('c1log', row);
+      if (!raw.isMock) await storeErrors(r.errors, row.text, row.id);
       fill(out, card('ผลตรวจ', raw.isMock && badge('จำลอง'),
         r.overall && h('p', {}, r.overall),
         r.used.length > 0 && h('ul', { class: 'list' }, r.used.map((u) => h('li', {}, u.ok ? badge('ใช้ถูก', 'good') : badge('ยังไม่ถูก'), ' ', h('q', { lang: 'en' }, u.quote), u.note && h('div', { class: 'muted' }, u.note)))),
-        r.errors.length > 0 && h('ul', {}, r.errors.map((e) => h('li', {}, h('del', { lang: 'en' }, e.span), ' → ', h('ins', { lang: 'en' }, e.fix), e.why && ` — ${e.why}`))),
-        r.better && h('p', {}, h('strong', {}, 'ฉบับแก้: '), h('span', { lang: 'en' }, r.better))));
+        fixList({ errors: row.check.errors, text: row.text, focus: focus.ids, onResult: async (i, ok, tries) => { row.check.errors[i].self = { ok, tries }; await put('c1log', row); } }),
+        r.better && h('details', {}, h('summary', {}, r.errors.length ? 'ดูฉบับแก้ทั้งย่อหน้า (ลองแก้เองก่อน)' : 'ดูฉบับแก้ทั้งย่อหน้า'), h('p', { lang: 'en', class: 'en' }, r.better))));
       go.textContent = 'ตรวจแล้ว';
     } catch (e) {
       toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองตรวจอีกครั้ง';
       if (!out.dataset.noAi) {     // AI ใช้ไม่ได้: เก็บงานไว้และนับว่าทำแล้ว (ตรวจได้ทีหลัง)
         out.dataset.noAi = '1';
-        await put('c1log', { id: uid(), kind: 'lesson', track: 'write', lessonId: lesson.id, step: 'task', text: ta.value.trim(), words: c.words, used: c.used, noAi: true, createdAt: new Date().toISOString() });
+        await put('c1log', { id: uid(), kind: 'lesson', track: 'write', lessonId: lesson.id, step: 'task', text: ta.value.trim(), words: c.words, used: c.used, self, noAi: true, createdAt: new Date().toISOString() });
         fill(out, notice('warn', 'ตรวจด้วย AI ไม่ได้ตอนนี้ แต่บันทึกงานและนับว่าทำขั้นนี้แล้ว'));
       }
     }
@@ -295,7 +305,7 @@ async function taskStep(lesson) {
     h('p', {}, t.th), h('p', { lang: 'en', class: 'en orig' }, t.en),
     h('p', { class: 'muted' }, `${t.min}–${t.max} คำ ใช้คำจากบทนี้อย่างน้อย ${t.need} คำ`),
     info.isMock && notice('warn', 'โหมดจำลอง: ผลตรวจไม่ใช่ของจริง'),
-    ta, meter, msg, go, out);
+    ta, meter, msg, go, gate.el, out);
 }
 
 /* ================= บทพูด ================= */

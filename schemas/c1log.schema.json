@@ -276,6 +276,10 @@
     "noAi": {
       "type": "boolean",
       "description": "lesson task: ส่งแล้วแต่ AI ใช้ไม่ได้"
+    },
+    "self": {
+      "type": ["object", "null"],
+      "description": "lesson task (v22): ด่านตรวจเอง { found, left: จำนวนที่ตัวเตือนในเครื่องพบก่อน/หลังแก้ แยกชนิด, changed, secs }"
     }
   }
 }

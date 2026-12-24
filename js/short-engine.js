@@ -2,6 +2,7 @@
 import { SHORT_PROMPTS } from './data/shortwrite.js';
 import { MOVE_IDS } from './data/c1moves.js';
 import { wordCount } from './ielts-engine.js';
+import { sanitizeErrors } from './habits-engine.js';
 
 export { wordCount };
 export const SUGGESTED_MINUTES = 10;
@@ -78,7 +79,7 @@ export function sanitizeShort(raw, text, prompt, words) {
   const mv = raw?.move && MOVE_IDS.includes(raw.move.id) && contains(text, raw.move.span) ? { id: raw.move.id, span: cut(raw.move.span, 200) } : null;
   const lengthOk = lengthState(words, prompt) === 'ok';
   return {
-    points, register, errors: pick(raw?.errors, 'fix'), precise: pick(raw?.precise, 'better'), move: mv,
+    points, register, errors: sanitizeErrors(raw?.errors, text), typed: true, precise: pick(raw?.precise, 'better'), move: mv,
     overall: cut(raw?.overall, 400), lengthOk,
     ok: lengthOk && register.ok && points.every((p) => p.covered),
   };

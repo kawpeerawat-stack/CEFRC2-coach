@@ -6,6 +6,7 @@ export const GROUPS = [
   { id: 'today', href: '#/', label: 'วันนี้', icon: '☀️', items: [] },
   { id: 'learn', href: '#/hub/learn', label: 'เรียน', icon: '📚', intro: 'บทเรียนที่สอนทีละขั้น', items: [
     { href: '#/lessons', label: 'บทเรียนพูดและเขียน', icon: '📚', desc: 'บทพูด 12 บท และบทเขียนคำ C1 เรียนทีละขั้น' },
+    { href: '#/habits', label: 'ไวยากรณ์ของฉัน', icon: '🧐', desc: 'จุดเน้นประจำสัปดาห์จากงานเขียนจริง และประโยคที่เคยผิด' },
     { href: '#/grammar', label: 'ไวยากรณ์', icon: '🧩', desc: 'สรุปและแบบฝึกไวยากรณ์ตามระดับ' },
     { href: '#/frames', label: 'Frame Lab', icon: '🧱', desc: 'ฝึกโครงประโยคที่ใช้บ่อย', extra: true },
     { href: '#/c1', label: 'ยกระดับงานเขียนเป็น C1', icon: '🪜', desc: 'กลวิธีเขียน C1 จากงานของคุณครูเอง', extra: true },

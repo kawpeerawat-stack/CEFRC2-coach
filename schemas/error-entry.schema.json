@@ -16,6 +16,13 @@
     "resolved": { "type": "boolean" },
     "sourceId": { "type": ["string", "null"], "description": "id ของ submission ที่พบครั้งแรก" },
     "lastSeen": { "type": "string", "format": "date" },
+    "habit": { "type": "string", "description": "v22: ชนิดในหน้า \"ไวยากรณ์ของฉัน\" (sv, tense, plural, article, link, prep, phrase, spell)" },
+    "sentence": { "type": "string", "description": "v22: ประโยคเต็มที่ผิด (ใช้เป็นโจทย์แก้ใหม่)" },
+    "fix": { "type": "string", "description": "v22: คำที่แทน wrong ('' = ตัดออก)" },
+    "fixed": { "type": "string", "description": "v22: ประโยคหลังแก้จุดนี้" },
+    "box": { "type": "integer", "minimum": 0, "maximum": 3, "description": "v22: แก้ถูกมาแล้วกี่รอบ (1, 3, 7 วัน)" },
+    "due": { "type": ["string", "null"], "format": "date", "description": "v22: วันที่ต้องแก้ใหม่" },
+    "_u": { "type": "string", "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)" },
     "createdAt": { "type": "string", "format": "date-time" }
   }
 }

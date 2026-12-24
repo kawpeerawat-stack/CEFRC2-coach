@@ -1,5 +1,7 @@
 // สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ — ไม่แตะ DOM / DB (ส่งข้อมูลเข้ามา) จึงทดสอบด้วย Node ได้
 // ไม่มี API key และไม่มีงานเขียน/คำพูดฉบับเต็ม (มีจำนวน คะแนน และตัวอย่างข้อผิดพลาดสั้น ๆ ที่ผู้ใช้เก็บไว้ในคลัง)
+import { habitStats, dueRedo } from './habits-engine.js';
+import { findHabit } from './data/habits.js';
 import { topicStats } from './grammar-engine.js';
 import { patternStats } from './fixer-engine.js';
 import { partStats } from './cambridge-engine.js';
@@ -18,7 +20,7 @@ import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
-export const APP_VERSION = 'v21';
+export const APP_VERSION = 'v22';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;
@@ -224,6 +226,18 @@ export function buildReport(d) {
       L.push(`- วันที่ผ่านแยกทักษะ: ${list[0].skills.map((s, k) => `${s.th} ${list.filter((x) => x.skills[k].passed).length}`).join(' · ')}`);
       const focus = (d.c1log || []).filter((r) => r.kind === 'day' && !r.isMock && r.review?.focus).sort((a, b) => a.day.localeCompare(b.day)).slice(-5);
       focus.forEach((r) => L.push(`  · ${r.day} ผ่าน ${r.passed}/4 · เรื่องที่ควรแก้: ${r.review.focus}`));
+    }
+  }
+
+  /* 6.13) ไวยากรณ์ของฉัน (v22 · ตัวเลขเท่านั้น) */
+  {
+    const hs = habitStats({ submissions: d.submissions || [], c1log: d.c1log || [] }, d.today, 14);
+    const mine = (d.errors || []).filter((e) => e.sentence);
+    if (hs.pieces || mine.length || d.habitFocus) {
+      section('6.13) ไวยากรณ์ของฉัน (14 วันล่าสุด)');
+      if (d.habitFocus?.ids) L.push(`- จุดเน้นสัปดาห์นี้: ${d.habitFocus.ids.map((id) => findHabit(id)?.th || id).join(' · ')}`);
+      if (hs.pieces) L.push(`- ข้อผิด ${hs.rate} จุดต่อ 100 คำ (งานฉบับแรก ${hs.pieces} ชิ้น ${hs.words} คำ ตรวจด้วย Claude)${hs.old != null ? ` · ช่วงก่อนหน้า ${hs.old}` : ''}`, `- แยกชนิด (จุดต่อ 100 คำ): ${hs.rows.filter((r) => r.n).map((r) => `${r.th} ${r.rate}`).join(' · ') || 'ไม่มี'}`);
+      if (mine.length) L.push(`- ประโยคที่เคยผิด: แก้ได้แล้ว ${mine.filter((e) => e.resolved).length}/${mine.length} · ถึงกำหนดวันนี้ ${dueRedo(mine, d.today).length}`);
     }
   }
 

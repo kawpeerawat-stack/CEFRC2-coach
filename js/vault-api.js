@@ -27,16 +27,19 @@ export async function addCard(fields) {
   return { card, duplicate: false };
 }
 
-/** เพิ่มข้อผิดพลาด (ถ้าซ้ำหมวดและข้อความเดิม จะนับเพิ่ม) → { entry, repeated } */
-export async function addError({ category = 'other', wrong, correct = '', note = '', sourceId = null }) {
+/**
+ * เพิ่มข้อผิดพลาด (ถ้าซ้ำหมวดและข้อความเดิม จะนับเพิ่ม) → { entry, repeated }
+ * extra (v22) = { habit, sentence, fix, box, due }: ชนิดข้อผิด ประโยคเต็มที่ผิด คำแก้ และตารางแก้ใหม่ 1/3/7 วัน
+ */
+export async function addError({ category = 'other', wrong, correct = '', note = '', sourceId = null }, extra = {}) {
   const all = await getAll('errors');
   const hit = all.find((e) => e.category === category && norm(e.wrong) === norm(wrong));
   if (hit) {
-    const entry = { ...hit, count: hit.count + 1, lastSeen: todayISO(), resolved: false };
+    const entry = { ...hit, ...extra, count: hit.count + 1, lastSeen: todayISO(), resolved: false };
     await put('errors', entry);
     return { entry, repeated: true };
   }
-  const entry = { id: uid(), category, wrong: wrong.trim(), correct: correct.trim(), note: note.trim(), count: 1, resolved: false, sourceId, lastSeen: todayISO(), createdAt: new Date().toISOString() };
+  const entry = { id: uid(), category, wrong: wrong.trim(), correct: correct.trim(), note: note.trim(), count: 1, resolved: false, sourceId, lastSeen: todayISO(), createdAt: new Date().toISOString(), ...extra };
   await put('errors', entry);
   return { entry, repeated: false };
 }

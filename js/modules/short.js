@@ -5,6 +5,9 @@ import { ai } from '../ai/index.js';
 import { createTimer } from '../timer.js';
 import { logSession } from '../sessions.js';
 import { todayISO, addDays, fmtDate } from '../dates.js';
+import { createSelfCheck } from '../self-check.js';
+import { fixList } from '../fix-ui.js';
+import { currentFocus, storeErrors } from '../habits-api.js';
 import { SHORT_PROMPTS, findShort, REGISTER_TH, TYPE_TH } from '../data/shortwrite.js';
 import { MOVES, findMove } from '../data/c1moves.js';
 import { wordCount, lengthState, lengthMessage, streak, weekCount, unlockedTier, pickNext, sanitizeShort, SUGGESTED_MINUTES, WEEK_TARGET } from '../short-engine.js';
@@ -97,14 +100,20 @@ async function write(root, p, prev, top) {
   };
   paint();
   if (sameDraft?.text?.trim()) timer.start();   // ทำต่อจากร่าง: นับเวลาต่อทันที
-  const submit = btn('ส่ง', async () => {
+  const focus = await currentFocus();
+  let self = null;
+  // ฉบับแรกต้องผ่านด่านตรวจเองก่อน (ฉบับแก้มีผลตรวจให้ดูแล้ว)
+  const gate = createSelfCheck({ textarea: ta, focus: focus.ids, onDone: (r) => { self = r; gate.close(); submit.hidden = false; submit.click(); } });
+  const submit = btn(prev ? 'ส่ง' : 'ตรวจเองแล้วส่ง', async () => {
     const n = wordCount(ta.value);
     if (lengthState(n, p) !== 'ok') { msg.textContent = lengthMessage(n, p); return; }
+    if (!prev && !self) { submit.hidden = true; gate.open(); return; }
+    if (sent) return;
     sent = true; clearTimeout(saveT); timer.pause();
     const id = uid();
     const secs = timer.elapsed();
     const sub = { id, rootId: prev?.rootId || prev?.id || id, version: (prev?.version || 1) + (prev ? 1 : 0), module: 'short', skill: 'writing', taskId: p.id, title: titleOf(p), level: p.tier === 1 ? 'B1' : 'B2',
-      text: ta.value.trim(), day: todayISO(), result: null, short: { words: n, seconds: secs, check: null }, createdAt: new Date().toISOString() };
+      text: ta.value.trim(), day: todayISO(), result: null, short: { words: n, seconds: secs, check: null, ...(self ? { self } : {}) }, createdAt: new Date().toISOString() };
     await put('submissions', sub);
     await setSetting(DRAFT_KEY, null, { auto: true });
     await logSession({ minutes: Math.max(1, secs / 60), skill: 'writing', module: 'short', kind: 'loop', note: titleOf(p) });
@@ -122,7 +131,7 @@ async function write(root, p, prev, top) {
       h('div', { class: 'row' }, h('span', {}, 'เวลาที่แนะนำ '), timer.el),
       ta, h('p', { class: 'wc-row' }, wc, lm),
       h('p', { class: 'muted' }, 'ไม่มีตัวตรวจคำสะกด · เวลาเริ่มนับเมื่อพิมพ์ตัวแรก ครบ 10 นาทีแล้วเขียนต่อได้'),
-      msg, submit));
+      msg, submit, gate.el));
 }
 
 /* ================= ผลตรวจ ================= */
@@ -134,7 +143,7 @@ function checkSummary(c, compact = false) {
       c.points.map((x, i) => h('li', { 'data-point': i + 1 }, `${tick(x.covered)} ประเด็น ${i + 1}`, x.quote ? h('span', {}, ' — ', h('q', { lang: 'en' }, x.quote)) : '')),
       h('li', { 'data-register': '' }, `${tick(c.register.ok)} น้ำเสียงเหมาะกับผู้อ่าน`, c.register.note ? ` — ${c.register.note}` : ''),
       h('li', {}, `${tick(c.lengthOk)} อยู่ในช่วงจำนวนคำ`)),
-    !compact && c.errors.length > 0 && h('div', {}, h('h3', {}, 'ข้อผิด'), h('ul', { class: 'changes' }, c.errors.map((e) => h('li', {}, h('del', { lang: 'en' }, e.span), ' → ', h('ins', { lang: 'en' }, e.fix), e.why ? ` — ${e.why}` : '')))),
+    !compact && !c.typed && c.errors.length > 0 && h('div', {}, h('h3', {}, 'ข้อผิด'), h('ul', { class: 'changes' }, c.errors.map((e) => h('li', {}, h('del', { lang: 'en' }, e.span), ' → ', h('ins', { lang: 'en' }, e.fix), e.why ? ` — ${e.why}` : '')))),
     !compact && c.precise.length > 0 && h('div', {}, h('h3', {}, 'คำที่แม่นกว่า'), h('ul', { class: 'changes' }, c.precise.map((e) => h('li', {}, h('span', { lang: 'en' }, e.span), ' → ', h('ins', { lang: 'en' }, e.better), e.why ? ` — ${e.why}` : '')))),
     c.overall && h('p', {}, h('strong', {}, 'ครั้งหน้า: '), c.overall),
     !compact && c.move && h('p', { class: 'to-next' }, h('strong', {}, 'กลวิธี C1 ที่ควรลอง: '), link(findMove(c.move.id).th, `#/c1/move/${c.move.id}`), ' ตรง ', h('q', { lang: 'en' }, c.move.span)));
@@ -150,7 +159,10 @@ async function view(root, id, top) {
     link('แก้แล้วส่งใหม่', `#${BASE}/revise/${sub.id}`, 'btn'),
     link('ยกระดับเป็น C1', '#/c1/upgrade', 'btn'),
     link('โจทย์ถัดไป', '#' + BASE, 'btn primary'));
-  const showCheck = () => fill(out, card('ผลตรวจ', checkSummary(sub.short.check), actions()));
+  const focus = await currentFocus();
+  const showCheck = () => fill(out, card('ผลตรวจ', checkSummary(sub.short.check),
+    sub.short.check.typed && fixList({ errors: sub.short.check.errors, text: sub.text, focus: focus.ids, onResult: async (i, ok, tries) => { sub.short.check.errors[i].self = { ok, tries }; await put('submissions', sub); } }),
+    actions()));
   add(root, top,
     h('h1', {}, sub.version > 1 ? `ฉบับแก้ ${sub.version}` : 'งานเขียนสั้น'),
     p && promptCard(p),
@@ -163,6 +175,7 @@ async function view(root, id, top) {
       const raw = await ai.generate('shortcheck', { task: p, text: sub.text, moves: MOVES }, {});
       sub.short.check = { ...sanitizeShort(raw, sub.text, p, sub.short.words), isMock: !!raw.isMock, model: raw.isMock ? 'mock' : info.model, at: new Date().toISOString() };
       await put('submissions', sub);
+      if (!sub.short.check.isMock) await storeErrors(sub.short.check.errors, sub.text, sub.id);
       showCheck();
     } catch (e) {
       toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองอีกครั้ง';

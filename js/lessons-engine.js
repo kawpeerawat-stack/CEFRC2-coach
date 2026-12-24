@@ -1,5 +1,6 @@
 // ตัวช่วยของบทเรียนเขียน/พูด (v17) — ฟังก์ชันล้วน ทดสอบได้ด้วย node
 // ตรวจข้อฝึกเขียนในเครื่อง (ไม่ใช้ AI) · รูปกริยา · วลีที่ใช้ตอนพูด · สถานะบท · กรองผล AI (บันได ถูกต้อง → เป็นธรรมชาติ → C1)
+import { sanitizeErrors } from './habits-engine.js';
 
 /* ───────── คำและรูปคำ ───────── */
 export const normText = (s) => String(s || '').toLowerCase().replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"');
@@ -255,8 +256,6 @@ export function sanitizeLessonWrite(raw, text, lesson) {
   const used = (Array.isArray(raw?.used) ? raw.used : [])
     .filter((u) => words.has(u?.word) && inText(u?.quote, text))
     .map((u) => ({ word: u.word, quote: str(u.quote, 200), ok: u.ok === true || u.ok === 'true', note: str(u.note, 300) }));
-  const errors = (Array.isArray(raw?.errors) ? raw.errors : [])
-    .filter((e) => inText(e?.span, text) && str(e?.fix, 200))
-    .map((e) => ({ span: str(e.span, 200), fix: str(e.fix, 200), why: str(e.why, 300) })).slice(0, 4);
-  return { used, errors, better: str(raw?.better, 600), overall: str(raw?.overall, 400) };
+  const errors = sanitizeErrors(raw?.errors, text);
+  return { used, errors, typed: true, better: str(raw?.better, 600), overall: str(raw?.overall, 400) };
 }
