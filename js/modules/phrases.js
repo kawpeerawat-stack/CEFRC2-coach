@@ -217,7 +217,7 @@ async function aiPanel(ctx, row, mode, { auto = false, onChecked } = {}) {
 /* ───────── 5 ใช้จริง ───────── */
 async function stepUse(ctx) {
   const { lesson } = ctx; const t = await modeToggle(refresh); const spoken = t.mode === 's'; const focus = await currentFocus();
-  const stage = h('div'); const bank = h('details', {}, h('summary', {}, 'ดูโครงของบทนี้'), lesson.cells.map((c) => h('div', {}, h('p', {}, badge(c.intent)), h('ul', { class: 'frames' }, (spoken ? c.s : c.w).map(frameLine)))));
+  const stage = h('div'); const bank = h('details', { open: true }, h('summary', {}, 'โครงของบทนี้ (เลือกใช้ 2 โครง · แตะเพื่อซ่อนถ้าอยากนึกเอง)'), lesson.cells.map((c) => h('div', {}, h('p', {}, badge(c.intent)), h('ul', { class: 'frames' }, (spoken ? c.s : c.w).map(frameLine)))));
   const meterText = (c) => `${c.words} คำ${spoken ? ` (ต้อง ${USE_WORDS} ขึ้นไป)` : ` (${lesson.use.min}–${lesson.use.max})`} · ใช้โครง ${c.used.length}/${USE_FRAMES}${c.used.length ? ': ' + c.used.join(' · ') : ''}`;
   const submit = async (text, extra) => {
     const c = checkUse(text, lesson, { spoken });

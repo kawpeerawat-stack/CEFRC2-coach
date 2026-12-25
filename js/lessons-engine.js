@@ -196,6 +196,8 @@ export function checkOwn(text, chunk, minWords = 5) {
   const same = tokens(text).join(' ') === tokens(chunk.example).join(' ');
   return { ok: has && n >= minWords && !same, has, words: n, same };
 }
+/** ประโยคเตรียมล่าสุดของวลีหนึ่งในหัวข้อหนึ่ง (v24) */
+export const prepText = (rows, lessonId, prompt, chunk) => rows.filter((r) => r.kind === 'lesson' && r.step === 'prep' && r.lessonId === lessonId && r.prompt === prompt && r.of === chunk).slice(-1)[0]?.text || '';
 /** ขั้น "พูดตาม": ยอมให้ผิด 1 คำ (ประโยค 10 คำขึ้นไป 2 คำ) เพราะเครื่องเองก็ฟังพลาดได้ */
 export const repeatAllowed = (total) => (total >= 10 ? 2 : 1);
 

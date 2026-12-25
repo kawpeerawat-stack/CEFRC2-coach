@@ -22,7 +22,7 @@ import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
-export const APP_VERSION = 'v23';
+export const APP_VERSION = 'v24';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;

@@ -559,3 +559,14 @@ mark.flag { background: var(--note-bg); color: var(--text); border-bottom: 3px s
 .frames li { background: var(--surface-2); border-radius: 8px; padding: .5rem .7rem; }
 .modes { align-items: center; margin: 0 0 .8rem; }
 @media (max-width: 520px) { .stepper.n5 .st small { font-size: .7rem; } }
+
+/* วลีที่ต้องใช้ในขั้นพูดจับเวลา (v24) */
+.talk { scroll-margin-top: 4.5rem; }
+.prep h4 { margin: .8rem 0 .5rem; }
+.targets { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.targets li { display: flex; gap: .6rem; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; }
+.targets li > div { flex: 1; }
+.targets strong { font-size: 1.15rem; }
+.targets .tick { font-size: 1.3rem; }
+.targets li[data-hit="1"] { border-color: var(--good); }
+.targets li[data-hit="1"] .tick { color: var(--good); }

@@ -203,9 +203,10 @@
         "learn",
         "fill",
         "recall",
-        "use"
+        "use",
+        "prep"
       ],
-      "description": "lesson: ขั้นของบท (words…build = ขั้นย่อย 1–5 ของบทพูด, skip = ข้ามขั้น of ไว้)"
+      "description": "lesson: ขั้นของบท (words…build = ขั้นย่อย 1–5 ของบทพูด, skip = ข้ามขั้น of ไว้) · prep = ประโยคเตรียมก่อนพูดจับเวลา (v24)"
     },
     "score": {
       "type": "integer",
@@ -249,7 +250,7 @@
     },
     "of": {
       "type": "string",
-      "description": "lesson skip: ขั้นที่ข้าม"
+      "description": "lesson skip: ขั้นที่ข้าม · lesson prep: วลีของบทที่ใช้"
     },
     "skill": {
       "enum": [
