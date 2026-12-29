@@ -32,8 +32,9 @@ import {
 } from '../lessons-engine.js';
 
 import { createSelfCheck } from '../self-check.js';
-import { fixList } from '../fix-ui.js';
-import { currentFocus, storeErrors } from '../habits-api.js';
+import { fixList, keptBox } from '../fix-ui.js';
+import { currentFocus, storeErrors, dropError } from '../habits-api.js';
+import { withReview } from '../review-gate.js';
 export const title = 'บทเรียน';
 const BASE = '/lessons';
 const SPEAK_OPTS = { minWords: PASS_WORDS, minChunks: PASS_CHUNKS, needTalks: PASS_TALKS };
@@ -48,8 +49,8 @@ const onLeave = (fn) => cleanups.push(fn);
 
 export async function render(root, params) {
   cleanups = [];
-  if (params.track === 'w' && params.id) await writeLesson(root, findWriteLesson(params.id), params.step);
-  else if (params.track === 's' && params.id) await speakLesson(root, findSpeakLesson(params.id), params.step);
+  if (params.track === 'w' && params.id) await withReview(root, { skill: 'write', onLeave }, (el) => writeLesson(el, findWriteLesson(params.id), params.step));
+  else if (params.track === 's' && params.id) await withReview(root, { skill: 'speak', onLeave }, (el) => speakLesson(el, findSpeakLesson(params.id), params.step));
   else if (params.track) root.append(h('h1', {}, 'ไม่พบบทนี้'), link('← บทเรียน', '#' + BASE));
   else await home(root);
   return () => { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; };
@@ -454,6 +455,7 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, names, accent, onSaved }
       try {
         const raw = await ai.generate('lessonspeak', { lesson, question: q, text: row.text, moves, max: lesson.c1Max }, {});
         row.check = { ...sanitizeLessonSpeak(raw, row.text, { moves: lesson.moves, max: lesson.c1Max }), isMock: !!raw.isMock, model: raw.provider || '' };
+        row.check.kept = raw.isMock ? [] : await storeErrors(row.check.errors, row.text, row.id, { skill: 'speak' });
         await put('c1log', row);
         go.remove();
         ladder.replaceChildren(renderLadder(row));
@@ -483,7 +485,8 @@ function talkBlock({ lesson, q, i, v, cfg, moves, rows, names, accent, onSaved }
       h('h4', {}, '③ ฉบับ C1'),
       c.c1.length ? h('ol', { class: 'c1s' }, c.c1.map((it, k) => c1Item(row, it, k))) : h('p', { class: 'muted' }, 'ไม่มีข้อเสนอฉบับ C1 ครั้งนี้'),
       c.used.length > 0 && h('div', {}, h('h4', {}, 'กลวิธี C1 ที่คุณครูใช้เองแล้ว'),
-        h('ul', {}, c.used.map((u) => h('li', {}, badge(findSpoken(u.move)?.th || u.move, 'good'), ' ', h('q', { lang: 'en' }, u.quote))))));
+        h('ul', {}, c.used.map((u) => h('li', {}, badge(findSpoken(u.move)?.th || u.move, 'good'), ' ', h('q', { lang: 'en' }, u.quote))))),
+      keptBox({ errors: c.errors, kept: c.kept, onDrop: async (n) => { await dropError(c.kept[n].id); c.kept[n].dropped = true; await put('c1log', row); } }));
     return steps;
   }
   function c1Item(row, it, k) {

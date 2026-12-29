@@ -8,6 +8,7 @@ import { todayISO, addDays, fmtDate } from '../dates.js';
 import { createSelfCheck } from '../self-check.js';
 import { fixList } from '../fix-ui.js';
 import { currentFocus, storeErrors } from '../habits-api.js';
+import { withReview } from '../review-gate.js';
 import { SHORT_PROMPTS, findShort, REGISTER_TH, TYPE_TH } from '../data/shortwrite.js';
 import { MOVES, findMove } from '../data/c1moves.js';
 import { wordCount, lengthState, lengthMessage, streak, weekCount, unlockedTier, pickNext, sanitizeShort, SUGGESTED_MINUTES, WEEK_TARGET } from '../short-engine.js';
@@ -19,14 +20,14 @@ const titleOf = (p) => `${TYPE_TH[p.type]} ถึง ${p.to}`;
 
 let onLeave = null;
 export async function render(root, params) {
-  onLeave = null;
+  onLeave = null; const extra = [];
   const top = h('p', {}, link('← เขียนสั้นรายวัน', '#' + BASE));
-  if (params.mode === 'write' && params.id) await write(root, findShort(params.id), null, top);
+  if (params.mode === 'write' && params.id) await withReview(root, { skill: 'write', onLeave: (fn) => extra.push(fn) }, (el) => write(el, findShort(params.id), null, top));
   else if (params.mode === 'revise' && params.id) { const prev = await get('submissions', params.id); await write(root, prev && findShort(prev.taskId), prev, top); }
   else if (params.mode === 'view' && params.id) await view(root, params.id, top);
   else if (params.mode) root.append(top, h('h1', {}, 'ไม่พบหน้านี้'));
   else await home(root);
-  return () => { onLeave?.(); onLeave = null; };
+  return () => { onLeave?.(); onLeave = null; extra.forEach((f) => f()); };
 }
 
 function promptCard(p, extra) {

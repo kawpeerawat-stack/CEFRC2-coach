@@ -13,8 +13,9 @@ import { createTalk } from '../talk.js';
 import { dictationSupported } from '../dictation.js';
 import { shuffle } from '../grammar-engine.js';
 import { createSelfCheck } from '../self-check.js';
-import { fixList } from '../fix-ui.js';
-import { currentFocus, storeErrors } from '../habits-api.js';
+import { fixList, keptBox } from '../fix-ui.js';
+import { currentFocus, storeErrors, dropError } from '../habits-api.js';
+import { withReview } from '../review-gate.js';
 import { PHRASE_LESSONS, PHRASE_PLAN, PHRASE_STEPS, SLOT_TH, USE_FRAMES, USE_SECONDS, USE_WORDS, findPhraseLesson } from '../data/phrases.js';
 import { checkFill, checkOwnPhrase, checkRecall, checkUse, phraseHint, doneSteps, lessonDone, nextPhrase, sanitizePhrase } from '../phrase-engine.js';
 
@@ -29,7 +30,7 @@ export async function render(root, params) {
   cleanups = [];
   const lesson = params.id && findPhraseLesson(params.id);
   if (params.id && !lesson) add(root, h('h1', {}, 'ไม่พบบทนี้'), link('← วลี C1', '#' + BASE));
-  else if (lesson) await lessonPage(root, lesson, params.step);
+  else if (lesson) await withReview(root, { skill: 'write', onLeave }, (el) => lessonPage(el, lesson, params.step));
   else await home(root);
   return () => { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; };
 }
@@ -200,14 +201,14 @@ async function aiPanel(ctx, row, mode, { auto = false, onChecked } = {}) {
     try {
       const raw = await ai.generate('phraseuse', { lesson: ctx.lesson, mode, text: row.text }, {});
       row.check = { ...sanitizePhrase(raw, row.text, ctx.lesson), isMock: !!raw.isMock }; await put('c1log', row);
-      if (!raw.isMock && writing) await storeErrors(row.check.errors, row.text, row.id);   // คำพูด: ไม่เก็บ เพราะตัวถอดเสียงอาจฟังผิดเอง
+      if (!raw.isMock) { const kept = await storeErrors(row.check.errors, row.text, row.id, { skill: row.skill }); if (!writing) { row.check.kept = kept; await put('c1log', row); } }
       show(); go.remove(); onChecked?.();
     } catch (e) { toast(e.message, 7000); go.disabled = false; go.textContent = 'ลองตรวจอีกครั้ง'; if (!row.noAi) { row.noAi = true; await put('c1log', row); onChecked?.(); } }
   };
   const show = () => { const c = row.check; fill(out, card('ผลตรวจ', c.isMock && badge('จำลอง'), c.overall && h('p', {}, c.overall),
     c.used.length > 0 && h('ul', { class: 'list' }, c.used.map((u) => h('li', {}, u.ok ? badge('ใช้ถูก', 'good') : badge('ควรแก้', 'warn'), ' ', h('q', { lang: 'en' }, u.quote), u.note && h('div', { class: 'muted' }, u.note)))),
     fixList({ errors: c.errors, text: row.text, focus: focus.ids, onResult: async (i, ok, tries) => { c.errors[i].self = { ok, tries }; await put('c1log', row); } }),
-    !writing && c.errors.length > 0 && h('p', { class: 'muted' }, 'ข้อผิดจากการพูดไม่ถูกเก็บเข้าคลัง เพราะเครื่องอาจฟังผิดเอง'),
+    !writing && keptBox({ errors: c.errors, kept: c.kept, onDrop: async (n) => { await dropError(c.kept[n].id); c.kept[n].dropped = true; await put('c1log', row); } }),
     c.better && h('details', {}, h('summary', {}, c.errors.length ? 'ดูฉบับแก้ทั้งหมด (ลองแก้เองก่อน)' : 'ดูฉบับแก้ทั้งหมด'), h('p', { lang: 'en', class: 'en pre' }, c.better), ctx.v.listen(c.better)))); };
   const go = btn('ตรวจ (AI)', run, 'primary', { 'data-ai': '' });
   if (auto) run();

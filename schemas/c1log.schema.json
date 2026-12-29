@@ -20,7 +20,8 @@
         "scan",
         "lesson",
         "path",
-        "day"
+        "day",
+        "review"
       ]
     },
     "isMock": {
@@ -274,7 +275,7 @@
     },
     "day": {
       "type": "string",
-      "description": "day: วันที่ประเมิน (YYYY-MM-DD)"
+      "description": "day/review: วันที่ (YYYY-MM-DD)"
     },
     "review": {
       "type": "object",
@@ -298,6 +299,38 @@
         "phrase"
       ],
       "description": "lesson: สายของบทเรียน (phrase = วลี C1 v23)"
+    },
+    "answers": {
+      "type": "array",
+      "description": "review (v25): ผลด่านทบทวนก่อนบทเรียน",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "form": {
+            "enum": [
+              "own",
+              "find",
+              "new",
+              "ok"
+            ]
+          },
+          "habit": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "done": {
+      "type": "boolean"
+    },
+    "skipped": {
+      "type": "boolean"
     }
   }
 }

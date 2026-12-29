@@ -1,12 +1,12 @@
 // แก้เองก่อนเฉลย (v22): บอกแค่ตำแหน่งและชนิดที่ผิด ให้ผู้เรียนแก้ทั้งประโยค แล้วจึงแสดงคำแก้
 import { h, btn, badge, link, fill } from './ui.js';
-import { splitErrors, sentenceOf, applyFix, fixOk } from './habits-engine.js';
+import { splitErrors, sentenceOf, applyFix, fixOk, spanAt } from './habits-engine.js';
 import { findHabit } from './data/habits.js';
 
 /** ประโยคที่ขีดเส้นใต้ตรงจุดผิด */
 export function marked(sentence, span) {
-  const i = sentence.toLowerCase().indexOf(String(span).toLowerCase());
-  return i < 0 ? [sentence] : [sentence.slice(0, i), h('mark', { class: 'flag' }, sentence.slice(i, i + span.length)), sentence.slice(i + span.length)];
+  const at = spanAt(sentence, span);
+  return at ? [sentence.slice(0, at[0]), h('mark', { class: 'flag' }, sentence.slice(...at)), sentence.slice(at[1])] : [sentence];
 }
 const shown = (e) => (e.fix ? h('ins', { lang: 'en' }, e.fix) : h('em', {}, '(ตัดออก)'));
 
@@ -41,4 +41,19 @@ export function fixList({ errors, text, focus = [], onResult }) {
     fix.length > 0 && h('ol', { class: 'practice' }, fix.map((e) => fixBox({ ...e, sentence: sentenceOf(text, e.span) }, { onResult: (ok, tries) => onResult?.(e.i, ok, tries), attrs: { 'data-err': String(e.i) } }))),
     more.length > 0 && h('details', { class: 'more-errors' }, h('summary', {}, `จุดอื่นอีก ${more.length} จุด (มีเฉลย)`), h('ul', {}, more.map((e) => h('li', {}, e.type && badge(findHabit(e.type).th), ' ', h('del', { lang: 'en' }, e.span), ' → ', shown(e), e.why && ` — ${e.why}`)))),
     h('p', { class: 'muted' }, 'ประโยคเหล่านี้จะกลับมาให้แก้ใหม่ใน 1, 3 และ 7 วัน ที่ ', link('ไวยากรณ์ของฉัน', '#/habits'), ' · Claude อาจพลาดหรือทักผิดได้ ถ้าสงสัยให้เทียบกับกฎก่อน'));
+}
+
+/**
+ * ข้อผิดจากการพูดที่เก็บไว้ทบทวน พร้อมปุ่ม "เครื่องฟังผิด" · kept = [{ id, i, dropped? }] (ข้อเก่ามี span/fix ในตัว)
+ * @param o { errors, kept, onDrop(k) }
+ */
+export function keptBox({ errors = [], kept = [], onDrop }) {
+  if (!kept.length) return null;
+  return h('div', { class: 'kept', 'data-kept': '' }, h('h4', {}, '🔁 เก็บไว้ทบทวนก่อนบทเรียนครั้งต่อไป'),
+    h('ul', { class: 'list' }, kept.map((k, n) => {
+      const e = errors[k.i] || k; const state = h('span', { role: 'status' });
+      const drop = btn('เครื่องฟังผิด ไม่ต้องเก็บ', async () => { drop.disabled = true; await onDrop(n); fill(state, badge('ไม่เก็บแล้ว')); drop.remove(); }, 'small', { 'data-drop': '' });
+      if (k.dropped) fill(state, badge('ไม่เก็บแล้ว'));
+      return h('li', { 'data-kept-item': String(n) }, badge(findHabit(e.type)?.th || 'อื่น ๆ'), ' ', h('del', { lang: 'en' }, e.span), ' → ', shown(e), ' ', state, !k.dropped && drop);
+    })), h('p', { class: 'muted' }, 'ถูกครบ 3 รอบ (1, 3, 7 วัน) แล้วจะหยุดถาม'));
 }

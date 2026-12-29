@@ -7,9 +7,11 @@ import { todayISO, fmtDate } from '../dates.js';
 import { shuffle } from '../grammar-engine.js';
 import { topicById } from '../data/grammar.js';
 import { HABITS, findHabit, itemsOf } from '../data/habits.js';
-import { habitStats, dueRedo, redoNext, itemOk, REDO_DAYS, CHECKS } from '../habits-engine.js';
-import { currentFocus, setFocus, loadWriting } from '../habits-api.js';
-import { fixBox } from '../fix-ui.js';
+import { habitStats, dueRedo, itemOk, REDO_DAYS, CHECKS } from '../habits-engine.js';
+import { currentFocus, setFocus, loadWriting, importOldTalks } from '../habits-api.js';
+import { buildItem } from '../review-engine.js';
+import { reviewBox, saveResult } from '../review-gate.js';
+import { makeVoice } from '../voice.js';
 
 export const title = 'ไวยากรณ์ของฉัน';
 const BASE = '/habits';
@@ -103,17 +105,17 @@ function practice(root, x) {
 
 /* ───────── แก้ประโยคที่เคยผิด ───────── */
 async function redo(root) {
-  const today = todayISO(); const t0 = Date.now();
-  const list = dueRedo(await getAll('errors'), today).slice(0, 10);
+  const today = todayISO(); const t0 = Date.now(); await importOldTalks(today);
+  const list = dueRedo(await getAll('errors'), today).slice(0, 10).map((e) => buildItem(e));
   const out = h('div'); let left = list.length; let ok = 0;
   add(root, h('p', {}, link('← ไวยากรณ์ของฉัน', '#' + BASE)), h('h1', {}, 'แก้ประโยคที่เคยผิด'));
-  if (!list.length) { add(root, h('p', { class: 'empty' }, 'วันนี้ไม่มีประโยคที่ต้องแก้')); return; }
-  add(root, h('p', { class: 'muted' }, `ประโยคจากงานของคุณครูเอง แก้ถูกครบ ${REDO_DAYS.length} รอบ (${REDO_DAYS.join(', ')} วัน) = จำได้แล้ว`),
-    h('ol', { class: 'practice' }, list.map((e) => fixBox({ span: e.wrong, fix: e.fix || '', why: e.note, type: e.habit, sentence: e.sentence }, {
-      attrs: { 'data-redo': e.id },
-      onResult: async (good, tries) => {
-        // แก้ถูกตั้งแต่ 2 ครั้งแรก = ผ่านรอบนี้
-        const pass = good && tries <= 2; await put('errors', redoNext(e, pass, today)); left -= 1; ok += pass ? 1 : 0;
+  if (!list.length) { add(root, h('p', { class: 'empty' }, 'วันนี้ไม่มีประโยคที่ต้องแก้')); return undefined; }
+  const cleanups = []; const v = await makeVoice((fn) => cleanups.push(fn));
+  add(root, h('p', { class: 'muted' }, `รอบ 1 ประโยคเดิม → รอบ 2 ประโยคใหม่ผิดแบบเดียวกัน → รอบ 3 หาจุดผิดเอง · ถูกครบ ${REDO_DAYS.length} รอบ (${REDO_DAYS.join(', ')} วัน) = จำได้แล้ว`),
+    h('ol', { class: 'practice' }, list.map((it) => reviewBox(it, { v, tag: 'li', attrs: { 'data-redo': it.id },
+      onDone: async (pass) => {
+        await saveResult(it, pass, today); left -= 1; ok += pass ? 1 : 0;
         if (!left) { await logSession({ minutes: Math.max(1, Math.min(20, (Date.now() - t0) / 60000)), skill: 'writing', module: 'habits', kind: 'loop', note: 'แก้ประโยคที่เคยผิด' }); fill(out, notice(ok === list.length ? 'good' : '', h('strong', {}, `แก้ถูก ${ok}/${list.length} `), 'ประโยคที่ยังผิดจะกลับมาพรุ่งนี้'), link('กลับหน้าวันนี้', '#/', 'btn')); }
       } }))), out);
+  return () => cleanups.forEach((f) => f());
 }

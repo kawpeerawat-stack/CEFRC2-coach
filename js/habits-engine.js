@@ -6,7 +6,7 @@ import { HABITS, CHECKS, DEFAULT_FOCUS, CATEGORY_HABIT, findHabit } from './data
 import { addDays, parseISO, toISO } from './dates.js';
 
 const HABIT_IDS = HABITS.map((x) => x.id);
-const straight = (s) => String(s ?? '').normalize('NFC').replace(/[\u2018\u2019\u00b4`]/g, "'").replace(/[\u201c\u201d]/g, '"');
+export const straight = (s) => String(s ?? '').normalize('NFC').replace(/[\u2018\u2019\u00b4`]/g, "'").replace(/[\u201c\u201d]/g, '"');
 const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 
 /* ───────── 1) ตัวเตือนในเครื่อง ───────── */
@@ -125,7 +125,13 @@ export function sanitizeErrors(raw, text, max = MAX_ERRORS) {
     const fix = /^\(delete\)$/i.test(rawFix) ? '' : rawFix;
     if (!span || !rawFix || !hay.includes(flat(span)) || span === fix) continue;
     if (out.some((x) => flat(x.span) === flat(span))) continue;
-    out.push({ span, fix, why: String(e.why || '').trim().slice(0, 300), type: HABIT_IDS.includes(e.type) ? e.type : '' });
+    const o = { span, fix, why: String(e.why || '').trim().slice(0, 300), type: HABIT_IDS.includes(e.type) ? e.type : '' };
+    // v25: ความหมายไทย ประโยคใหม่ผิดแบบเดียวกัน และท่อนประโยคที่ผิด (คำพูดที่ถอดเสียงไม่มีจุดจบประโยค) — มีเฉพาะที่ผ่านการกรอง
+    const th = String(e.th || '').trim().slice(0, 200); const twin = sanitizeTwin(e.twin); const clause = straight(e.clause).replace(/\s+/g, ' ').trim();
+    if (/[ก-๙]/.test(th)) o.th = th;
+    if (twin) o.twin = twin;
+    if (clause && words(clause) <= MAX_CLAUSE && hay.includes(flat(clause)) && holds(clause, span)) o.clause = clause;
+    out.push(o);
     if (out.length >= max) break;
   }
   return out;
@@ -140,12 +146,30 @@ export function sentenceOf(text, span) {
 }
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** แทน span ด้วย fix ในประโยค (ครั้งแรกที่พบ ไม่สนตัวพิมพ์/ช่องว่าง) */
-export function applyFix(sentence, span, fix) {
-  const re = new RegExp(escRe(straight(span).trim()).replace(/\s+/g, '\\s+'), 'i');
-  return straight(sentence).replace(re, () => fix).replace(/\s+/g, ' ').replace(/\s+([,.;!?])/g, '$1').trim();
+const spanRe = (span) => escRe(straight(span).trim()).replace(/\s+/g, '\\s+');
+const wholeRe = (span) => new RegExp(`(^|[^\\p{L}\\p{N}'])${spanRe(span)}(?!'?[\\p{L}\\p{N}])`, 'iu');   // ทั้งคำ: swamp ไม่ไปแก้ใน swamps
+/** ประโยคนี้มี span เป็นคำเต็มไหม */
+export const holds = (sentence, span) => !!straight(span).trim() && wholeRe(span).test(straight(sentence));
+/** ตำแหน่งของ span ในประโยค [start, end] (คำเต็มก่อน ไม่พบจึงหาแบบส่วนหนึ่งของคำ) */
+export function spanAt(sentence, span) {
+  const s = straight(sentence); const m = s.match(wholeRe(span)); if (m) return [m.index + m[1].length, m.index + m[0].length];
+  const i = s.toLowerCase().indexOf(straight(span).trim().toLowerCase()); return i < 0 || !straight(span).trim() ? null : [i, i + straight(span).trim().length];
 }
-const plain = (s) => flat(s).replace(/\bcannot\b|\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+/** จำนวนครั้งที่ span ปรากฏเป็นคำเต็ม */
+export const countSpan = (sentence, span) => [...straight(sentence).matchAll(new RegExp(wholeRe(span).source, 'giu'))].length;
+export function applyFix(sentence, span, fix) {
+  const src = straight(sentence); const re = wholeRe(span);
+  const next = re.test(src) ? src.replace(re, (_, lead) => lead + fix) : src.replace(new RegExp(spanRe(span), 'i'), () => fix);
+  return next.replace(/\s+/g, ' ').replace(/\s+([,.;!?])/g, '$1').trim();
+}
+export const plain = (s) => flat(s).replace(/\bcannot\b|\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 const has = (hay, needle) => (' ' + hay + ' ').includes(' ' + needle + ' ');
+/** สัดส่วนคำที่ตรงกันของสองประโยค (0–1) */
+export function similar(a, b) {
+  const x = plain(a).split(' ').filter(Boolean); const y = plain(b).split(' ').filter(Boolean); const left = [...y]; let n = 0;
+  for (const w of x) { const i = left.indexOf(w); if (i >= 0) { left.splice(i, 1); n += 1; } }
+  return x.length && y.length ? n / Math.max(x.length, y.length) : 0;
+}
 /** คำแก้ของผู้เรียนตรงกับที่ควรแก้ไหม: ทั้งประโยคตรงกัน หรือมีคำแก้และไม่เหลือคำเดิม (แก้จุดอื่นในประโยคเพิ่มได้) */
 export function fixOk(answer, { sentence, span, fix }) {
   const raw = straight(answer).replace(/\s+/g, ' ').trim(); const a = plain(answer);
@@ -153,13 +177,55 @@ export function fixOk(answer, { sentence, span, fix }) {
   const f = plain(fix); const s = plain(span);
   // ผิดแค่ตัวพิมพ์หรือเครื่องหมาย: ต้องเห็นคำแก้ตรงตัว และไม่เหลือแบบเดิม
   if (f === s) return raw.includes(straight(fix)) && (straight(fix).includes(straight(span)) || !raw.includes(straight(span)));
-  if (a === plain(applyFix(sentence, span, fix))) return true;
+  const full = plain(applyFix(sentence, span, fix));
+  if (a === full) return true;
+  if (similar(a, full) < 0.5) return false;   // ต้องยังเป็นประโยคเดิม ไม่ใช่พิมพ์แค่คำแก้
   if (f && !has(a, f)) return false;
   return has(f, s) || !has(a, s);   // คำแก้ที่ครอบคำเดิมอยู่ (teacher → a teacher) ให้ดูแค่ว่ามีคำแก้แล้ว
 }
 /** ข้อฝึกจับผิด: ตรงกับคำตอบที่ยอมรับข้อใดข้อหนึ่ง (เครื่องหมายระหว่างประโยคมีผล เพราะบางข้อสอนเรื่องนี้) */
 const strict = (s) => flat(s).replace(/\bcannot\b|\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/\b(i)'m\b/g, '$1 am').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will').replace(/\b(he|she|it)'s\b/g, '$1 is').replace(/[.!?]+$/, '').replace(/\s*([,.;!?])\s*/g, '$1 ').trim();
 export const itemOk = (item, answer) => { const a = strict(answer); return !!a && item.right.some((r) => strict(r) === a); };
+
+/* ───────── 2.1) แยกให้เหลือจุดผิดเดียว และประโยคใหม่ (v25) ───────── */
+export const MAX_CLAUSE = 30;
+const toks = (s) => straight(s).trim().split(/\s+/).filter(Boolean);
+const trimP = (s) => s.replace(/^[\s,.;:!?"]+|[\s,.;:!?"]+$/g, '');
+/** ส่วนที่ต่างกันของประโยคผิดกับประโยคถูก → { span, fix } · ต่างแค่เครื่องหมายหรือตัวพิมพ์ = null */
+export function diffSpan(wrong, right) {
+  const a = toks(wrong); const b = toks(right); const same = (x, y) => plain(x) === plain(y); let i = 0; let j = 0;
+  while (i < a.length && i < b.length && same(a[i], b[i])) i += 1;
+  while (j < a.length - i && j < b.length - i && same(a[a.length - 1 - j], b[b.length - 1 - j])) j += 1;
+  if (i === a.length && i === b.length) return null;
+  if (a.length - j === i) { if (j > 0) j -= 1; else i -= 1; }   // แทรกคำ: ยืมคำข้าง ๆ มาเป็นที่ยึด
+  return i < 0 ? null : { span: trimP(a.slice(i, a.length - j).join(' ')), fix: trimP(b.slice(i, b.length - j).join(' ')) };
+}
+/** ประโยคใหม่ที่ AI แต่ง: มีไทย ยาวพอดี ผิดจุดเดียวจริง และคำแก้ไม่มีรูปที่ตัวเตือนรู้ว่าผิด */
+export function sanitizeTwin(t) {
+  const clean = (s) => straight(typeof s === 'string' ? s : '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const wrong = clean(t?.wrong); const th = clean(t?.th);
+  const right = (Array.isArray(t?.right) ? t.right : [t?.right]).map(clean).filter((r) => r && plain(r) !== plain(wrong) && !flagText(r).length).slice(0, 3);
+  const n = words(wrong); if (!right.length || n < 3 || n > 20 || !/[ก-๙]/.test(th)) return null;
+  const d = diffSpan(wrong, right[0]); if (!d || words(d.span) > 6 || words(d.fix) > 7) return null;
+  return { th, wrong, right };
+}
+/** แก้จุดอื่นในประโยคให้ก่อน เหลือจุดผิดเดียวไว้ฝึก → { sentence, fixed } */
+export function isolate(sentence, e, errors = []) {
+  let s = straight(sentence).replace(/\s+/g, ' ').trim();
+  for (const o of errors) {
+    if (o === e || !holds(s, o.span) || holds(o.span, e.span) || holds(e.span, o.span)) continue;
+    const n = applyFix(s, o.span, o.fix); if (holds(n, e.span)) s = n;
+  }
+  return { sentence: s, fixed: applyFix(s, e.span, e.fix) };
+}
+/** ท่อนรอบ ๆ จุดผิด เมื่อหาประโยคไม่ได้ (คำพูดยาวไม่มีเครื่องหมาย) */
+export function around(text, span, side = 9) {
+  const t = straight(text).replace(/\s+/g, ' ').trim(); const i = t.toLowerCase().indexOf(flat(span)); if (i < 0) return t;
+  const before = t.slice(0, i).trim().split(' ').filter(Boolean).slice(-side); const after = t.slice(i + straight(span).trim().length).trim().split(' ').filter(Boolean).slice(0, side);
+  return [...before, t.slice(i, i + straight(span).trim().length), ...after].join(' ').replace(/\s+([,.;!?])/g, '$1');
+}
+/** ขึ้นต้นตัวใหญ่และปิดด้วยจุด */
+export const tidy = (s) => { const t = straight(s).trim().replace(/[,;:]+$/, ''); return t && t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]["']?$/.test(t) ? '' : '.'); };
 
 /* ───────── 3) สถิติและจุดเน้น ───────── */
 export const habitOf = (e) => (findHabit(e.habit) ? e.habit : CATEGORY_HABIT[e.category] || '');

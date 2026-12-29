@@ -249,7 +249,8 @@ export function sanitizeLessonSpeak(raw, transcript, { moves = [], max = 1 } = {
   const used = (Array.isArray(raw?.used) ? raw.used : [])
     .filter((u) => ids.has(u?.move) && inText(u?.quote, transcript))
     .map((u) => ({ move: u.move, quote: str(u.quote, 200) })).slice(0, 6);
-  return { items, c1, used, summary: str(raw?.summary, 400), dropped };
+  const errors = sanitizeErrors(raw?.errors, transcript, 5).filter((e) => e.type && e.type !== 'spell');
+  return { items, c1, used, errors, summary: str(raw?.summary, 400), dropped };
 }
 
 /* ───────── กรองผล AI: งานเขียนท้ายบท ───────── */

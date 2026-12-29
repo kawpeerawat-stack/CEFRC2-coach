@@ -570,3 +570,13 @@ mark.flag { background: var(--note-bg); color: var(--text); border-bottom: 3px s
 .targets .tick { font-size: 1.3rem; }
 .targets li[data-hit="1"] { border-color: var(--good); }
 .targets li[data-hit="1"] .tick { color: var(--good); }
+
+/* ด่านทบทวนก่อนบทเรียน (v25) */
+.review-item textarea { width: 100%; min-height: 4.8rem; }
+.review-item .thai-thought { margin: .3rem 0; }
+.review-item > p > .en { font-size: 1.12rem; line-height: 1.6; }
+.kept h4 { margin: .8rem 0 .4rem; }
+[data-gate] { scroll-margin-top: 4.5rem; }
+.review-item .row { gap: .5rem; margin: .5rem 0; flex-wrap: wrap; }
+[data-gate] > .row { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.kept li .btn { margin-top: .3rem; }

@@ -1,6 +1,7 @@
 // สรุปการฝึกเป็นข้อความล้วน สำหรับคัดลอกส่งให้ Claude วิจารณ์ — ไม่แตะ DOM / DB (ส่งข้อมูลเข้ามา) จึงทดสอบด้วย Node ได้
 // ไม่มี API key และไม่มีงานเขียน/คำพูดฉบับเต็ม (มีจำนวน คะแนน และตัวอย่างข้อผิดพลาดสั้น ๆ ที่ผู้ใช้เก็บไว้ในคลัง)
 import { habitStats, dueRedo } from './habits-engine.js';
+import { reviewStats } from './review-engine.js';
 import { findHabit } from './data/habits.js';
 import { doneSteps, lessonDone, nextPhrase } from './phrase-engine.js';
 import { PHRASE_LESSONS, PHRASE_STEPS } from './data/phrases.js';
@@ -22,7 +23,7 @@ import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
-export const APP_VERSION = 'v24';
+export const APP_VERSION = 'v25';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;
@@ -239,7 +240,8 @@ export function buildReport(d) {
       section('6.13) ไวยากรณ์ของฉัน (14 วันล่าสุด)');
       if (d.habitFocus?.ids) L.push(`- จุดเน้นสัปดาห์นี้: ${d.habitFocus.ids.map((id) => findHabit(id)?.th || id).join(' · ')}`);
       if (hs.pieces) L.push(`- ข้อผิด ${hs.rate} จุดต่อ 100 คำ (งานฉบับแรก ${hs.pieces} ชิ้น ${hs.words} คำ ตรวจด้วย Claude)${hs.old != null ? ` · ช่วงก่อนหน้า ${hs.old}` : ''}`, `- แยกชนิด (จุดต่อ 100 คำ): ${hs.rows.filter((r) => r.n).map((r) => `${r.th} ${r.rate}`).join(' · ') || 'ไม่มี'}`);
-      if (mine.length) L.push(`- ประโยคที่เคยผิด: แก้ได้แล้ว ${mine.filter((e) => e.resolved).length}/${mine.length} · ถึงกำหนดวันนี้ ${dueRedo(mine, d.today).length}`);
+      if (mine.length) L.push(`- ประโยคที่เคยผิด: แก้ได้แล้ว ${mine.filter((e) => e.resolved).length}/${mine.length} · ถึงกำหนดวันนี้ ${dueRedo(mine, d.today).length} · จากการพูด ${mine.filter((e) => e.skill === 'speak').length}`);
+      const rs = reviewStats(d.c1log); if (rs.total || rs.skipped) L.push(`- ด่านทบทวนก่อนบทเรียน: ทำครบ ${rs.rounds} ครั้ง ข้าม ${rs.skipped} · ถูก ${rs.ok}/${rs.total} ข้อ`);
     }
   }
 

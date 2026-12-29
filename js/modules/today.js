@@ -56,7 +56,7 @@ export async function render(root) {
   const [o, cfg, sessions, vault, drills, pron, errors, focus] = await Promise.all([loadToday(14), loadConfig(), getAll('sessions'), getAll('vault'), getAll('drills'), getAll('pronwords'), getAll('errors'), currentFocus()]);
   const phrase = nextPhrase(await getAll('c1log'));
   const today = todayISO();
-  const due = [[dueRedo(errors, today).length, 'ประโยคที่เคยเขียนผิด', '#/habits/redo'], [drills.filter((d) => d.due <= today).length, 'ประโยคฝึกพูด', '#/drill'], [vault.filter((c) => isDue(c)).length, 'วลีในคลัง', '#/vault'], [pron.filter((c) => c.due <= today).length, 'คำออกเสียงยาก', '#/pron']].filter((x) => x[0]);
+  const due = [[dueRedo(errors, today).length, 'ประโยคที่เคยผิด', '#/habits/redo'], [drills.filter((d) => d.due <= today).length, 'ประโยคฝึกพูด', '#/drill'], [vault.filter((c) => isDue(c)).length, 'วลีในคลัง', '#/vault'], [pron.filter((c) => c.due <= today).length, 'คำออกเสียงยาก', '#/pron']].filter((x) => x[0]);
   const weekFrom = addDays(today, -6);
   const weekH = sessions.filter((x) => x.date >= weekFrom && x.date <= today).reduce((a, x) => a + x.minutes, 0) / 60;
   const left = o.pending.reduce((a, s) => a + (minutesLeft(s) || 15), 0);

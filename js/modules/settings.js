@@ -148,6 +148,8 @@ export async function render(root) {
   // --- แผน ---
   const force = h('input', { type: 'checkbox', checked: cfg.forceDaily !== false, id: 'force-daily' });
   force.addEventListener('change', async () => { await saveConfig({ forceDaily: force.checked }); toast(force.checked ? 'เปิดโหมดบังคับแล้ว' : 'ปิดโหมดบังคับแล้ว'); });
+  const review = select([['3', '3 ข้อ (ราว 3 นาที)'], ['5', '5 ข้อ'], ['0', 'ปิด']], String(cfg.reviewCount ?? 3)); review.id = 'review-count';
+  review.addEventListener('change', async () => { await saveConfig({ reviewCount: Number(review.value) }); toast('บันทึกแล้ว'); });
   const planStart = h('input', { type: 'date', value: cfg.planStart || todayISO() });
   const weeklyHours = h('input', { type: 'number', min: '1', max: '40', step: '0.5', inputmode: 'decimal', value: String(cfg.weeklyHours) });
   const startLevel = select(['A2', ...LEVELS], cfg.startLevel);
@@ -204,6 +206,7 @@ export async function render(root) {
 
     rawCard(),
 
+    card('ทบทวนข้อผิดก่อนบทเรียน', field('จำนวนข้อก่อนบทเขียนและบทพูดครั้งแรกของวัน', review), h('p', { class: 'muted' }, 'ใช้ข้อผิดของคุณครูที่ถึงกำหนดก่อน ไม่พอจึงเติมข้อฝึกในแอป · ตรวจในเครื่อง ไม่ใช้เครดิต')),
     card('แผน 24 เดือน',
       h('div', { class: 'grid' }, field('วันเริ่มแผน', planStart), field('ชั่วโมงต่อสัปดาห์', weeklyHours), field('ระดับเริ่มต้น', startLevel)),
       h('p', { class: 'muted' }, `แผนปัจจุบัน: ${cfg.weeklyHours} ชม./สัปดาห์ × 48 สัปดาห์ × 2 ปี = ${planTotalHours(cfg)} ชั่วโมง`),
