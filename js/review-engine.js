@@ -1,6 +1,7 @@
 // ด่านทบทวนก่อนบทเรียน (v25) — ฟังก์ชันล้วน: เลือกข้อผิดที่ถึงกำหนด จัดรูปโจทย์ตามรอบ และตรวจคำตอบ
 //  รอบ 1 ประโยคเดิมของผู้เรียน ขีดจุดผิดให้ → รอบ 2 ประโยคใหม่ผิดแบบเดียวกัน (บางครั้งเป็นประโยคที่ถูกอยู่แล้ว) → รอบ 3 ประโยคเดิม หาจุดผิดเอง
 import { HABIT_ITEMS, findHabit } from './data/habits.js';
+import { spellNumbers, alignNumbers } from './numbers.js';
 import { diffSpan, fixOk, itemOk, plain, similar, dueRedo, habitOf, holds, isolate, tidy, straight, sentenceOf, applyFix, countSpan, MAX_CLAUSE } from './habits-engine.js';
 
 export const REVIEW_SIZE = 3;
@@ -67,7 +68,12 @@ export function pickReview({ errors = [], today, skill = 'write', size = REVIEW_
 }
 
 /** คำตอบถูกไหม */
-export function reviewOk(item, answer, { spoken = false } = {}) {
+export function reviewOk(raw, said, { spoken = false } = {}) {
+  let item = raw; let answer = said;
+  if (spoken) {      // เครื่องเขียน three เป็น 3: แปลงเป็นคำอ่านทั้งโจทย์และคำตอบ (v26)
+    const w = (x) => spellNumbers(x, said); item = { ...raw, sentence: w(raw.sentence), right: raw.right.map(w), ...(raw.span != null ? { span: w(raw.span), fix: w(raw.fix || '') } : {}) };
+    answer = spellNumbers(said, [...item.right, item.sentence].join(' | '), { sound: true });
+  }
   const a = plain(answer); if (!a) return false;
   if (item.right.some((r) => (spoken ? plain(r) === a : itemOk({ right: [r] }, answer)))) return true;
   if (item.form === 'ok') return false;
@@ -75,7 +81,7 @@ export function reviewOk(item, answer, { spoken = false } = {}) {
   return item.right.some((r) => { const d = diffSpan(item.sentence, r); return !!d && !!d.span && fixOk(answer, { sentence: item.sentence, ...d }); });
 }
 /** ทวนฉบับถูกหลังดูเฉลย: พิมพ์ให้ตรงเกือบทั้งหมด · พูดให้เครื่องฟังออกราว 3 ใน 4 */
-export const copyOk = (item, answer, { spoken = false } = {}) => item.right.some((r) => similar(answer, r) >= (spoken ? 0.75 : 0.95));
+export const copyOk = (item, answer, { spoken = false } = {}) => item.right.some((r) => { const [x, y] = spoken ? alignNumbers(r, answer, { sound: true }) : [r, answer]; return similar(y, x) >= (spoken ? 0.75 : 0.95); });
 
 /* ───────── ผลตรวจบทพูดเก่าที่ไม่เคยเก็บ ───────── */
 const ART = /^(a|an|the)$/; const PREP = /^(in|on|at|to|for|of|with|by|from|about|into|near|around|through)$/; const PRON = /^(he|she|it|they|we|i|you)$/;

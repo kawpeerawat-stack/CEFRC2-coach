@@ -1,4 +1,5 @@
 // ตรรกะขั้นย่อยของบทฟังและบทอ่าน (v20): เขียนตามคำบอก · พูดตาม · คำศัพท์ — ฟังก์ชันล้วน
+import { alignNumbers } from './numbers.js';
 import { tokenize, align } from './drill-engine.js';
 import { chunkSentence } from './pron-engine.js';
 import { splitSentences, vocabOf, phraseRegex } from './vocab-engine.js';
@@ -46,7 +47,8 @@ export const properNouns = (text) => String(text).split(/\s+/).slice(1).filter((
  * ตรวจเขียนตามคำบอก: สะกดผิด 1 ตัวอักษรถือว่าฟังออก (รายงานแยก) ชื่อเฉพาะไม่นับ
  * @returns {{ acc:number, right:number, total:number, words:{t:string, ok:boolean, typo?:string}[], misses:string[], typos:string[] }}
  */
-export function scoreDictation(target, typed) {
+export function scoreDictation(targetRaw, typedRaw) {
+  const [target, typed] = alignNumbers(targetRaw, typedRaw);      // เขียน 48 แทน forty-eight หรือ £55 แทน fifty-five pounds ได้
   const t = tokenize(target); const h = tokenize(typed);
   const free = new Set(properNouns(target).flatMap((w) => tokenize(w)));
   const nt = t.map(norm);

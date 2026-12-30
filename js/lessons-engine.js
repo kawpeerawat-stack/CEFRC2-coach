@@ -1,6 +1,7 @@
 // ตัวช่วยของบทเรียนเขียน/พูด (v17) — ฟังก์ชันล้วน ทดสอบได้ด้วย node
 // ตรวจข้อฝึกเขียนในเครื่อง (ไม่ใช้ AI) · รูปกริยา · วลีที่ใช้ตอนพูด · สถานะบท · กรองผล AI (บันได ถูกต้อง → เป็นธรรมชาติ → C1)
 import { sanitizeErrors } from './habits-engine.js';
+import { spellNumbers } from './numbers.js';
 
 /* ───────── คำและรูปคำ ───────── */
 export const normText = (s) => String(s || '').toLowerCase().replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"');
@@ -47,7 +48,8 @@ export function forms(phrase) {
 }
 
 /** ข้อความมีวลีนี้ (เทียบเป็นลำดับคำ) */
-export function hasPhrase(text, phrase) {
+export function hasPhrase(raw, phrase) {
+  const text = /\d/.test(raw) ? spellNumbers(raw, phrase, { strict: true }) : raw;      // "1 of the main reasons" = one of … (v26)
   const t = tokens(text); const p = tokens(phrase);
   if (!p.length) return false;
   for (let i = 0; i + p.length <= t.length; i++) if (p.every((w, j) => t[i + j] === w)) return true;
@@ -193,7 +195,7 @@ export function speakPosition(rows, lessons, steps, opts = {}) {
 export function checkOwn(text, chunk, minWords = 5) {
   const n = wordCount(text);
   const has = chunksUsed(text, [chunk]).length > 0;
-  const same = tokens(text).join(' ') === tokens(chunk.example).join(' ');
+  const same = tokens(spellNumbers(text, chunk.example)).join(' ') === tokens(chunk.example).join(' ');
   return { ok: has && n >= minWords && !same, has, words: n, same };
 }
 /** ประโยคเตรียมล่าสุดของวลีหนึ่งในหัวข้อหนึ่ง (v24) */

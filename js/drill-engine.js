@@ -4,6 +4,7 @@
 // ไม่ใช่คะแนนการออกเสียงที่เชื่อถือได้ (ระบบอาจเดาคำให้ถูกเองจนซ่อนข้อผิด หรือฟังผิดทั้งที่ออกเสียงดี)
 import { addDays } from './dates.js';
 import { splitSentences } from './fixer-engine.js';
+import { alignNumbers, soundsSame, falseNumberMiss } from './numbers.js';
 import { THAI_NAMES, THAI_ENDINGS, NOT_THAI } from './data/thai-names.js';
 
 /** ผ่านขั้นเรียนรู้ = ถูกติดกันกี่ครั้ง */
@@ -159,10 +160,12 @@ export function alignUnits(units, heard) {
  * ชื่อเฉพาะไทย: ตอนพูดไม่นับผิดไม่ว่าเครื่องถอดเป็นอะไร (อยู่ใน named) · ตอนพิมพ์ยังต้องสะกดถูก · names = ชื่อที่ผู้ใช้เพิ่มเอง
  * @returns {{pass:boolean, errors:number, total:number, allowed:number, accuracy:number, ops:object[], pairs:{target:string,heard:string}[], missed:string[], extra:string[], named:{target:string,heard:string}[]}}
  */
-export function scoreAttempt(targetText, heardText, { mode = 'speak', names = [] } = {}) {
+export function scoreAttempt(targetRaw, heardRaw, { mode = 'speak', names = [] } = {}) {
+  // เครื่องเขียน twenty เป็น 20 หรือ £20: แปลงเป็นคำอ่านก่อนเทียบ (v26) · พูดผิดจำนวนยังนับว่าผิด
+  const [targetText, heardText] = alignNumbers(targetRaw, heardRaw, { sound: mode !== 'type' });
   const t = tokenize(targetText); const hd = tokenize(heardText);
   const units = mode === 'type' ? [] : targetUnits(targetText, names);
-  const ops = units.some((u) => u.name) ? alignUnits(units, hd) : align(t, hd);
+  const ops = (units.some((u) => u.name) ? alignUnits(units, hd) : align(t, hd)).map((o) => (mode !== 'type' && o.op === 'sub' && soundsSame(o.t, o.h) ? { ...o, op: 'ok' } : o));
   const named = ops.filter((o) => o.op === 'name').map((o) => ({ target: o.t, heard: o.h }));
   const pairs = ops.filter((o) => o.op === 'sub').map((o) => ({ target: o.t, heard: o.h }));
   const missed = ops.filter((o) => o.op === 'del').map((o) => o.t);
@@ -190,10 +193,10 @@ export function asrDiffs(asrText, editedText, max = 8, names = []) {
   const s = scoreAttempt(e, a, { names });
   if (!s.total || s.errors / s.total > 0.4) return [];
   const sentences = splitSentences(e);
-  const seen = new Set();
+  const seen = new Set(); const inText = (x, w) => tokenize(x).includes(w);
   const out = [];
   for (const p of s.pairs) {
-    if (p.target.length < 2 || /^\d+$/.test(p.target) || /^\d+$/.test(p.heard)) continue;
+    if (p.target.length < 2 || /^\d+$/.test(p.target) || /^\d+$/.test(p.heard) || !inText(e, p.target) || !inText(a, p.heard)) continue;   // จำนวนที่แปลงมาจากเลข ไม่ใช่คำที่ต้องฝึก
     const key = p.target + '>' + p.heard;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -240,7 +243,7 @@ export function topConfusions(drills, n = 8, names = []) {
   const c = {};
   for (const d of drills) {
     const skip = nameWords(d.text, names);        // ผลเก่าก่อน v18 อาจมีชื่อไทยค้างอยู่ ไม่ต้องแสดง
-    for (const [k, v] of Object.entries(d.confusions || {})) if (!skip.has(k.split('>')[0])) c[k] = (c[k] || 0) + v;
+    for (const [k, v] of Object.entries(d.confusions || {})) if (!skip.has(k.split('>')[0]) && !falseNumberMiss(...k.split('>'))) c[k] = (c[k] || 0) + v;
   }
   return Object.entries(c).map(([k, count]) => { const [target, heard] = k.split('>'); return { target, heard, count }; })
     .sort((a, b) => b.count - a.count || (a.target < b.target ? -1 : 1)).slice(0, n);
@@ -253,7 +256,9 @@ export function drillStats(drills, today, names = []) {
     if (isDue(d, today)) due += 1;
     if (d.stage >= 1) passed += 1; else learning += 1;
     const skip = nameWords(d.text, names);
-    for (const [w, c] of Object.entries(d.misses || {})) if (!skip.has(w)) miss[w] = (miss[w] || 0) + c;
+    // ก่อน v26 "twenty" ที่เครื่องเขียนเป็น 20 ถูกนับว่าพลาด: หักออก
+    const fake = {}; for (const [k, v] of Object.entries(d.confusions || {})) { const [t, x] = k.split('>'); if (falseNumberMiss(t, x)) fake[t] = (fake[t] || 0) + v; }
+    for (const [w, c] of Object.entries(d.misses || {})) if (!skip.has(w) && c > (fake[w] || 0)) miss[w] = (miss[w] || 0) + c - (fake[w] || 0);
   }
   const topMisses = Object.entries(miss).map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count || (a.word < b.word ? -1 : 1)).slice(0, 8);
   return { total: drills.length, due, passed, learning, topMisses };

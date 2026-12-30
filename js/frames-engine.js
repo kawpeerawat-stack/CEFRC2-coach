@@ -2,6 +2,7 @@
 // แนวคิด: จำ "โครงประโยค" ที่มีช่อง ___ แล้วเติมช่องด้วยคำของตัวเองในสถานการณ์ใหม่ ไม่ท่องประโยคเต็ม
 // ตัวตรวจในเครื่องตรวจได้แค่ "โครงสร้าง": ใช้โครงจริงไหม ช่องถูกเติมไหม ลอกตัวอย่างไหม ใช้โครงเดิมซ้ำเกินไหม
 // ความถูกต้อง/ความเป็นธรรมชาติของคำที่เติม ตัดสินด้วยโค้ดไม่ได้ ต้องให้ AI (ไม่บังคับ) หรือผู้เรียนทบทวนเอง
+import { spellNumbers } from './numbers.js';
 import { tokenize } from './drill-engine.js';
 import { splitSentences } from './fixer-engine.js';
 import { FRAMES, FUNCTIONS, SCENARIOS, framesOf, scenarioById } from './data/frames.js';
@@ -103,8 +104,9 @@ export function matchOne(frame, mapped, mode = 'type') {
  */
 export function detectFrames(text, { mode = 'type', fnId = null } = {}) {
   const found = [];
-  const parts = splitSentences(text);
-  for (const s of parts.length ? parts : [String(text || '')]) {
+  const said = mode === 'speak' ? spellNumbers(text, 'one', { strict: true }) : text;      // เครื่องเขียน "on the one hand" เป็น "on the 1 hand" ได้ (v26)
+  const parts = splitSentences(said);
+  for (const s of parts.length ? parts : [String(said || '')]) {
     const mapped = mapTokens(s);
     if (!mapped.toks.length) continue;
     for (const frame of FRAMES) {
