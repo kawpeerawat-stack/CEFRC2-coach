@@ -35,6 +35,7 @@ import { createSelfCheck } from '../self-check.js';
 import { fixList, keptBox } from '../fix-ui.js';
 import { currentFocus, storeErrors, dropError } from '../habits-api.js';
 import { withReview } from '../review-gate.js';
+import { TENSES } from '../data/lessons-tense.js';
 export const title = 'บทเรียน';
 const BASE = '/lessons';
 const SPEAK_OPTS = { minWords: PASS_WORDS, minChunks: PASS_CHUNKS, needTalks: PASS_TALKS };
@@ -189,6 +190,16 @@ function reviewWrite(prev) {
     })));
 }
 
+/* ───────── ตัวบอก Tense (v27) ───────── */
+/** โจทย์พร้อมขีดคำบอกเวลา (หรือกริยาคู่ขนาน) */
+function promptWithCue(it) {
+  const at = it.cue ? (it.par ? it.prompt.lastIndexOf(it.cue) : it.prompt.indexOf(it.cue)) : -1;
+  return at < 0 ? it.prompt : [it.prompt.slice(0, at), h('mark', { class: 'cue' }, it.cue), it.prompt.slice(at + it.cue.length)];
+}
+const tenseLine = (it) => h('p', { class: 'tense', 'data-tense': it.t }, '⏱ ', h('strong', {}, TENSES[it.t].en), ' — ', it.par ? 'กริยาคู่ขนาน ' : 'ดูจาก ', h('q', { lang: 'en' }, it.cue), ` → ${it.to ? 'หลัง to ใช้กริยาช่อง 1' : TENSES[it.t].form}`, it.why && h('small', { class: 'muted' }, ` · ${it.why}`));
+/** ก้อนเดิม → ก้อนใหม่ ใน Tense เดียวกัน: เห็นว่าต้องเปลี่ยนทั้งก้อน ไม่ใช่กริยาตัวเดียว */
+const swapLine = (it) => h('p', { class: 'swap', 'data-swap': '' }, h('small', { class: 'muted' }, 'เปลี่ยนทั้งก้อน: '), h('del', { lang: 'en' }, it.swap[0]), ' → ', h('ins', { lang: 'en' }, it.swap[1]));
+
 /** ขั้นฝึก 3 (เห็นคลังคำ) / 4 (ซ่อนคลังคำ + ใบ้ทีละขั้น) — ตรวจในเครื่อง */
 function practiceStep(lesson, step, { bank, t0, nextHref }) {
   const hidden = step === 'hidden';
@@ -217,16 +228,21 @@ function practiceStep(lesson, step, { bank, t0, nextHref }) {
     const ta = h('textarea', { lang: 'en', rows: 2, spellcheck: 'false', autocapitalize: 'sentences', placeholder: 'เขียนประโยคนี้ใหม่ด้วยคำจากบทนี้' });
     const fb = h('div', { class: 'fb', role: 'status' });
     const hintBox = h('div', { class: 'hint' });
-    const model = () => h('p', {}, h('small', { class: 'muted' }, 'ฉบับตัวอย่าง: '), h('ins', { lang: 'en' }, it.model));
+    const model = () => [it.swap && swapLine(it), h('p', {}, h('small', { class: 'muted' }, 'ฉบับตัวอย่าง: '), h('ins', { lang: 'en' }, it.model))];
+    // ขั้นเห็นคลังคำ: บอก Tense ให้เลย · ขั้นซ่อนคลังคำ: มีคำบอกเวลาในโจทย์ ดูเองก่อน แล้วกดดูได้ (ไม่นับเป็นการใบ้)
+    const sentence = h('p', { class: 'en orig', lang: 'en' }, it.t && !hidden ? promptWithCue(it) : it.prompt); const tenseBox = h('div', {}, it.t && !hidden && tenseLine(it));
+    const showTense = () => { if (!it.t) return; fill(sentence, promptWithCue(it)); fill(tenseBox, tenseLine(it)); tenseBtn?.remove(); };
+    const tenseBtn = it.t && hidden ? btn('⏱ Tense อะไร', showTense, 'small', { 'data-tense-btn': '' }) : null;
     const lock = () => { ta.readOnly = true; check.disabled = true; hintBtn && (hintBtn.disabled = true); reveal.disabled = true; };
     const check = btn('ตรวจ', () => {
       const r = checkWrite(it, ta.value, lesson);
       s.answer = ta.value.trim();
       if (r.ok) {
-        s.ok = true; s.done = true; lock();
+        s.ok = true; s.done = true; lock(); showTense();
         fill(fb, badge('ผ่าน', 'good'), ` ใช้ "${r.used}" `, model());
         update();
       } else {
+        if (r.tense === false) showTense();
         fill(fb, badge('ยังไม่ผ่าน'), h('ul', {}, r.msgs.map((m) => h('li', {}, m))), h('small', { class: 'muted' }, 'แก้แล้วกดตรวจอีกครั้ง'));
       }
     }, 'primary small', { 'data-check': '' });
@@ -237,12 +253,12 @@ function practiceStep(lesson, step, { bank, t0, nextHref }) {
       if (s.hints >= 2) hintBtn.disabled = true;
     }, 'small', { 'data-hint': '' }) : null;
     const reveal = btn('ดูเฉลย', () => {
-      s.revealed = true; s.done = true; s.answer = ta.value.trim(); lock();
-      fill(fb, badge('ดูเฉลย (ไม่นับ)'), model(), h('p', { class: 'muted' }, `คำที่ใช้: ${it.word} — ${w.th}`));
+      s.revealed = true; s.done = true; s.answer = ta.value.trim(); lock(); showTense();
+      fill(fb, badge('ดูเฉลย (ไม่นับ)'), model(), h('p', { class: 'muted' }, `คำที่ใช้: ${it.word} — ${w.th}`, w.partners?.length > 0 && [' · มักใช้: ', h('span', { lang: 'en' }, w.partners.join(' · '))]));
       update();
     }, 'small', { 'data-reveal': '' });
     return h('li', { 'data-item': String(i) },
-      h('p', { class: 'en orig', lang: 'en' }, it.prompt), it.note && h('p', { class: 'intent' }, '🎯 ', it.note), ta, h('div', { class: 'row' }, check, hintBtn, reveal), hintBox, fb);
+      sentence, tenseBox, it.note && h('p', { class: 'intent' }, '🎯 ', it.note), ta, h('div', { class: 'row wrap' }, check, tenseBtn, hintBtn, reveal), hintBox, fb);
   }));
   update();
   const c = card(hidden ? 'ฝึกแบบซ่อนคลังคำ' : 'ฝึกแบบเห็นคลังคำ',

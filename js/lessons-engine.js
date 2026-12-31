@@ -2,6 +2,7 @@
 // ตรวจข้อฝึกเขียนในเครื่อง (ไม่ใช้ AI) · รูปกริยา · วลีที่ใช้ตอนพูด · สถานะบท · กรองผล AI (บันได ถูกต้อง → เป็นธรรมชาติ → C1)
 import { sanitizeErrors } from './habits-engine.js';
 import { spellNumbers } from './numbers.js';
+import { checkTense } from './tense-check.js';
 
 /* ───────── คำและรูปคำ ───────── */
 export const normText = (s) => String(s || '').toLowerCase().replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"');
@@ -16,7 +17,7 @@ export const wordCount = (s) => tokens(s).length;
 export const stem = (w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
 
 const IRREG = {
-  rise: ['rose', 'risen', 'rising'], fall: ['fell', 'fallen'], cut: ['cutting'], lead: ['led', 'leading'], drop: ['dropped', 'dropping'],
+  rise: ['rose', 'risen', 'rising'], fall: ['fell', 'fallen', 'falling'], cut: ['cutting'], lead: ['led', 'leading'], drop: ['dropped', 'dropping'],
   put: ['putting'], make: ['made', 'making'], get: ['got', 'gotten', 'getting'], take: ['took', 'taken', 'taking'], give: ['gave', 'given', 'giving'],
   analyse: ['analyze', 'analyzes', 'analyzed', 'analyzing'], plan: ['planned', 'planning'], stop: ['stopped', 'stopping'],
   do: ['did', 'done', 'doing'], pay: ['paid', 'paying'], be: ['is', 'are', 'was', 'were', 'am', 'been', 'being'],
@@ -122,15 +123,17 @@ export function checkWrite(item, answer, lesson) {
     msgs.push(other ? `ใช้ "${other}" ได้ถูกรูปแบบ แต่ข้อนี้ความหมายตรงกับคำอื่นในคลังมากกว่า` : 'ยังไม่ได้ใช้คำจากคลังคำของบทนี้');
   }
   const avoidLeft = (item.avoid || []).filter((p) => hasPhrase(a, p));
-  if (avoidLeft.length) msgs.push(`ยังมีคำแบบเดิมอยู่: ${avoidLeft.map((x) => `"${x}"`).join(', ')}`);
+  if (avoidLeft.length) msgs.push(`ยังมีคำแบบเดิมอยู่: ${avoidLeft.map((x) => `"${x}"`).join(', ')}${used && item.swap ? ` — ต้องเปลี่ยนทั้งก้อน “${item.swap[0]}” ไม่ใช่กริยาตัวเดียว` : ''}`);
   const have = new Set(tokens(a).map(stem));
   const missing = (item.keep || []).filter((k) => !tokens(k).every((w) => have.has(stem(w))));
   const allowMissing = Math.floor((item.keep || []).length / 3);
   if (missing.length > allowMissing) msgs.push(`ความหมายอาจเปลี่ยน — ขาดคำสำคัญ: ${missing.join(', ')}`);
   const badDespite = /^(despite|in spite of)/.test(used) && despiteClause(a);
   if (badDespite) msgs.push('despite / in spite of ตามด้วยคำนามหรือ -ing เท่านั้น (Despite the rain / Despite having…) ถ้าเป็นประโยคเต็มให้ใช้ although');
-  const ok = !!used && !avoidLeft.length && missing.length <= allowMissing && !badDespite;
-  return { ok, used, other, avoidLeft, missing, msgs };
+  const tense = used ? checkTense(item, a) : { ok: true };      // v27: กริยาใหม่ต้องอยู่ Tense เดียวกับโจทย์ (เฉพาะข้อที่มีตัวบอก Tense)
+  if (!tense.ok) msgs.push(tense.msg);
+  const ok = !!used && !avoidLeft.length && missing.length <= allowMissing && !badDespite && tense.ok;
+  return { ok, used, other, avoidLeft, missing, msgs, tense: tense.ok };
 }
 
 /** ตรวจงานเขียนท้ายบท (ในเครื่อง): ความยาวและจำนวนคำของบทที่ใช้ */

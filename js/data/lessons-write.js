@@ -6,6 +6,7 @@
 // คำศัพท์และประโยคทั้งหมดผู้พัฒนาเขียนเอง ระดับคำเป็นค่าประมาณ
 import { WRITE_LESSONS_5_8 } from './lessons-write2.js';
 import { WRITE_LESSONS_9_12 } from './lessons-write3.js';
+import { withTense } from './lessons-tense.js';
 
 const WRITE_LESSONS_1_4 = [
   { id: 'w1', no: 1, move: 'precise-verb', title: 'กริยาแม่น ① เพิ่มขึ้น / ลดลง',
@@ -152,7 +153,7 @@ const WRITE_LESSONS_1_4 = [
     task: { th: 'เลือกปัญหาหนึ่งในโรงเรียน บอกสาเหตุและผลของมัน', en: 'Choose one problem at your school. Explain its causes and effects.', min: 40, max: 60, need: 2 } },
 ];
 
-export const WRITE_LESSONS = [...WRITE_LESSONS_1_4, ...WRITE_LESSONS_5_8, ...WRITE_LESSONS_9_12];
+export const WRITE_LESSONS = [...WRITE_LESSONS_1_4, ...WRITE_LESSONS_5_8, ...WRITE_LESSONS_9_12].map(withTense);      // บท 1–8 มีตัวบอก Tense (v27)
 
 /** แผนบทเรียนทั้งชุด (บทที่ยังไม่มีเนื้อหาแสดงเป็น "กำลังจัดทำ") */
 export const WRITE_PLAN = [

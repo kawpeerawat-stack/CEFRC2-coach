@@ -580,3 +580,9 @@ mark.flag { background: var(--note-bg); color: var(--text); border-bottom: 3px s
 .review-item .row { gap: .5rem; margin: .5rem 0; flex-wrap: wrap; }
 [data-gate] > .row { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
 .kept li .btn { margin-top: .3rem; }
+
+/* ตัวบอก Tense ในบทเขียน (v27) */
+mark.cue { background: none; color: inherit; border-bottom: 3px solid var(--warn); padding-bottom: 1px; }
+.tense { margin: .3rem 0 .5rem; }
+.swap { margin: .4rem 0; }
+.swap del { color: var(--text-2); }

@@ -1,0 +1,137 @@
+// ตัวบอก Tense ของข้อฝึกบทเขียน 1–8 (v27) ทับ prompt/model เดิม
+// t = Tense · cue = คำบอกเวลา (หรือกริยาคู่ขนาน ถ้า par) ที่อยู่ใน prompt · swap = [ก้อนเดิม, ก้อนใหม่] รูปกริยาต้องตรงกัน
+// to = กริยาเป้าหมายอยู่หลัง to · also = Tense อื่นที่ถูกด้วย · why = จุดที่ชวนสับสน
+export const TENSES = {
+  past: { en: 'Past Simple', form: 'กริยาช่อง 2' },
+  pres: { en: 'Present Simple', form: 'กริยาช่อง 1 (ประธานเอกพจน์เติม -s)' },
+  perf: { en: 'Present Perfect', form: 'have / has + กริยาช่อง 3' },
+  cont: { en: 'Present Continuous', form: 'is / am / are + V-ing' },
+  fut: { en: 'Future Simple', form: 'will + กริยาช่อง 1' },
+  modal: { en: 'Modal verb', form: 'should / must + กริยาช่อง 1' },
+  imp: { en: 'ประโยคคำสั่งหรือชวน', form: 'กริยาช่อง 1' },
+};
+const x = (t, cue, p, m, old, neu, o = {}) => ({ t, cue, prompt: p, model: m, swap: [old, neu], ...o });
+export const TENSE_ITEMS = {
+  w1: { guided: [
+    x('past', 'Last year', 'Last year, the new canteen made the number of students who eat at school bigger.', 'Last year, the new canteen increased the number of students who eat at school.', 'made … bigger', 'increased'),
+    x('perf', 'Since 2023', 'Since 2023, online homework has made the amount of paper we use much smaller.', 'Since 2023, online homework has greatly reduced the amount of paper we use.', 'has made … smaller', 'has reduced'),
+    x('past', 'last year', 'The price of school uniforms went up last year.', 'The price of school uniforms rose last year.', 'went up', 'rose'),
+    x('perf', 'since 2020', 'The number of students who walk to school has gone down since 2020.', 'The number of students who walk to school has declined since 2020.', 'has gone down', 'has declined'),
+    x('pres', 'wants to', 'The school wants to make its reading programme bigger next year.', 'The school wants to expand its reading programme next year.', 'to make … bigger', 'to expand', { to: true, why: 'wants เป็น Present Simple ส่วนกริยาหลัง to ใช้ช่อง 1 แม้มี next year' }),
+    x('past', 'between 2020 and 2024', 'The number of English clubs became two times bigger between 2020 and 2024.', 'The number of English clubs doubled between 2020 and 2024.', 'became two times bigger', 'doubled'),
+  ], hidden: [
+    x('perf', 'Over the past ten years', 'Over the past ten years, smartphones have made the time students spend reading much less.', 'Over the past ten years, smartphones have greatly reduced the time students spend reading.', 'have made … less', 'have reduced'),
+    x('past', 'last summer', 'The cost of electricity at our school went up sharply last summer.', 'The cost of electricity at our school rose sharply last summer.', 'went up', 'rose'),
+    x('past', 'in 2024', 'The government made the money for rural schools smaller in 2024.', 'The government cut the money for rural schools in 2024.', 'made … smaller', 'cut', { why: 'cut ช่อง 1, 2 และ 3 เขียนเหมือนกัน' }),
+    x('perf', 'Since May', "Since May, extra classes have made students' workload much bigger.", "Since May, extra classes have greatly increased students' workload.", 'have made … bigger', 'have increased'),
+    x('past', 'last year', 'The number of students at the camp became two times bigger last year.', 'The number of students at the camp doubled last year.', 'became two times bigger', 'doubled'),
+    x('perf', 'since 2022', 'Interest in learning Chinese has gone down at our school since 2022.', 'Interest in learning Chinese has declined at our school since 2022.', 'has gone down', 'has declined'),
+  ] },
+  w2: { guided: [
+    x('imp', 'Please', 'Please look at your essay again before you hand it in.', 'Please review your essay before you hand it in.', 'look at … again', 'review'),
+    x('past', 'yesterday', 'The teachers looked at the test results carefully yesterday.', 'The teachers examined the test results yesterday.', 'looked at … carefully', 'examined'),
+    x('modal', 'should', 'We should think about the cost before we buy new tablets.', 'We should consider the cost before we buy new tablets.', 'should think about', 'should consider'),
+    x('pres', 'every month', "The school checks students' reading progress every month.", "The school monitors students' reading progress every month.", 'checks', 'monitors'),
+    x('fut', 'will', 'After one year, we will decide if the new timetable works.', 'After one year, we will evaluate the new timetable.', 'will decide if … works', 'will evaluate'),
+    x('past', 'At the end of last term', 'At the end of last term, the teacher decided how well each student could speak.', 'At the end of last term, the teacher assessed how well each student could speak.', 'decided', 'assessed'),
+  ], hidden: [
+    x('past', 'Last Friday', 'Last Friday, the head of department looked at our lesson plans carefully.', 'Last Friday, the head of department examined our lesson plans.', 'looked at … carefully', 'examined'),
+    x('modal', 'should', "Parents should think about their children's interests when they choose a school.", "Parents should consider their children's interests when they choose a school.", 'should think about', 'should consider'),
+    x('pres', 'every hour', "The nurse checks the patient's heart rate every hour.", "The nurse monitors the patient's heart rate every hour.", 'checks', 'monitors'),
+    x('imp', "Let's", "Let's look at last year's plan again before the meeting.", "Let's review last year's plan before the meeting.", "Let's look at … again", "Let's review", { why: "last year's ขยายคำว่า plan ไม่ได้บอกเวลาของกริยา หลัง Let's ใช้ช่อง 1" }),
+    x('fut', 'Next month', 'Next month, the ministry will decide if the project was successful.', 'Next month, the ministry will evaluate the project.', 'will decide if … was successful', 'will evaluate'),
+    x('past', 'last month', 'The researchers looked at the survey data in detail last month.', 'The researchers analysed the survey data last month.', 'looked at … in detail', 'analysed'),
+  ] },
+  w3: { guided: [
+    x('past', 'Last year', 'Last year, the new library helped students become better readers.', "Last year, the new library improved students' reading.", 'helped … become better', 'improved'),
+    x('pres', 'Every year', 'Every year, teachers try to make students want to read more books.', 'Every year, teachers try to encourage students to read more books.', 'to make … want to', 'to encourage … to', { to: true, why: 'try เป็น Present Simple ส่วนกริยาหลัง to ใช้ช่อง 1' }),
+    x('pres', 'every year', 'The foundation gives money to ten rural schools every year.', 'The foundation funds ten rural schools every year.', 'gives money to', 'funds'),
+    x('pres', 'These days', 'These days, online lessons make students able to learn at their own pace.', 'These days, online lessons enable students to learn at their own pace.', 'make … able to', 'enable … to'),
+    x('pres', 'always', 'The school always helps new teachers in their first year.', 'The school always supports new teachers in their first year.', 'helps', 'supports'),
+    x('pres', 'make', 'Smaller classes are good for students who need extra help, and they make lessons calmer.', 'Smaller classes benefit students who need extra help, and they make lessons calmer.', 'are good for', 'benefit', { par: true }),
+  ], hidden: [
+    x('past', 'Last season', 'Last season, the coach helped the team become better at passing the ball.', "Last season, the coach improved the team's passing.", 'helped … become better at', 'improved'),
+    x('pres', 'ask', 'The new projector makes our lessons even better, and students ask more questions.', 'The new projector enhances our lessons, and students ask more questions.', 'makes … even better', 'enhances', { par: true }),
+    x('modal', 'should', 'Parents should make their children want to try new things.', 'Parents should encourage their children to try new things.', 'should make … want to', 'should encourage … to'),
+    x('pres', 'every year', "A local bank gives money to the school's football club every year.", "A local bank funds the school's football club every year.", 'gives money to', 'funds'),
+    x('pres', 'saves', 'Free Wi-Fi makes students able to do research at school, and it saves them time.', 'Free Wi-Fi enables students to do research at school, and it saves them time.', 'makes … able to', 'enables … to', { par: true }),
+    x('pres', 'costs', 'Regular exercise is good for both students and teachers, and it costs nothing.', 'Regular exercise benefits both students and teachers, and it costs nothing.', 'is good for', 'benefits', { par: true }),
+  ] },
+  w4: { guided: [
+    x('pres', 'These days', 'These days, students spend too much time on screens, so they sleep badly.', 'These days, too much time on screens leads to poor sleep.', 'spend …, so they sleep badly', 'leads to poor sleep'),
+    x('past', 'last night', 'Because of the heavy rain, the road to school flooded last night.', 'The heavy rain caused flooding on the road to school last night.', 'Because of …, … flooded', 'caused flooding'),
+    x('past', 'last year', 'Good teamwork was one of the reasons for our success last year.', 'Good teamwork contributed to our success last year.', 'was one of the reasons for', 'contributed to'),
+    x('pres', 'every year', 'Wearing helmets stops many injuries from happening every year.', 'Wearing helmets prevents many injuries every year.', 'stops … from happening', 'prevents'),
+    x('pres', 'every Friday', 'The new timetable gives teachers time to plan lessons together every Friday.', 'The new timetable allows teachers to plan lessons together every Friday.', 'gives … time to', 'allows … to'),
+    x('past', 'Last term', 'Last term, the school changed the lunch menu, so fewer students were sick.', 'Last term, the new lunch menu resulted in fewer sick students.', 'changed …, so … were sick', 'resulted in'),
+  ], hidden: [
+    x('past', 'in 2023', 'Many teachers left the school in 2023, so classes became larger.', 'Many teachers leaving the school in 2023 led to larger classes.', 'left …, so … became', 'led to'),
+    x('past', "last night's", "Strong winds made the trees fall during last night's storm.", "Strong winds caused trees to fall during last night's storm.", 'made … fall', 'caused … to fall'),
+    x('pres', 'every day', 'Reading every day is one of the reasons for a wider vocabulary.', 'Reading every day contributes to a wider vocabulary.', 'is one of the reasons for', 'contributes to', { why: 'ความจริงทั่วไปใช้ Present Simple' }),
+    x('pres', 'save', 'Clear instructions stop mistakes from happening, and they save time.', 'Clear instructions prevent mistakes, and they save time.', 'stop … from happening', 'prevent', { par: true }),
+    x('past', 'last month', 'Because of the new reading corner, students borrowed more books last month.', 'The new reading corner resulted in students borrowing more books last month.', 'Because of …, … borrowed', 'resulted in … borrowing'),
+    x('pres', 'Nowadays', 'Nowadays, online forms give parents the chance to register from home.', 'Nowadays, online forms allow parents to register from home.', 'give … the chance to', 'allow … to'),
+  ] },
+  w5: { guided: [
+    x('past', 'last week', 'Our students tried very hard to speak English at the camp last week.', 'Our students made a real effort to speak English at the camp last week.', 'tried very hard to', 'made a real effort to'),
+    x('perf', 'since last term', 'Nid has become much better at maths since last term.', 'Nid has made good progress in maths since last term.', 'has become much better at', 'has made good progress in', { why: 'since นับจากอดีตถึงตอนนี้ จึงเป็น Present Perfect แม้มี last term' }),
+    x('past', 'last month', 'Before the trip last month, the class looked for information about the old temple.', 'Before the trip last month, the class did research on the old temple.', 'looked for information about', 'did research on'),
+    x('past', 'last Sunday', 'More than 200 runners joined the charity race last Sunday.', 'More than 200 runners took part in the charity race last Sunday.', 'joined', 'took part in'),
+    x('modal', 'should', 'Cyclists should look at road signs carefully.', 'Cyclists should pay close attention to road signs.', 'should look at … carefully', 'should pay close attention to'),
+    x('past', 'last year', 'The city changed its bus routes in a big way last year.', 'The city made major changes to its bus routes last year.', 'changed … in a big way', 'made major changes to'),
+  ], hidden: [
+    x('cont', 'This year', 'This year, hotels on the island are trying very hard to use less plastic.', 'This year, hotels on the island are making a real effort to use less plastic.', 'are trying very hard to', 'are making a real effort to', { why: 'are + V-ing บอกว่ากำลังทำในช่วงนี้' }),
+    x('modal', 'must', 'In this project, each student must look after one tree.', 'In this project, each student must take responsibility for one tree.', 'must look after', 'must take responsibility for'),
+    x('cont', 'At the moment', 'At the moment, scientists are trying to find out more about the causes of the disease.', 'At the moment, scientists are doing research into the causes of the disease.', 'are trying to find out more about', 'are doing research into'),
+    x('pres', 'These days', 'These days, many passengers do not listen carefully to the safety instructions.', 'These days, many passengers do not pay attention to the safety instructions.', 'do not listen carefully to', 'do not pay attention to'),
+    x('past', 'last month', 'Twelve schools joined the science competition last month.', 'Twelve schools took part in the science competition last month.', 'joined', 'took part in'),
+    x('perf', 'since 2021', 'The town has become much better at recycling its waste since 2021.', 'The town has made good progress in recycling its waste since 2021.', 'has become much better at', 'has made good progress in'),
+  ] },
+  w6: { guided: [
+    x('pres', 'every term', 'Teachers in small schools have a lot of work every term.', 'Teachers in small schools have a heavy workload every term.', 'have a lot of work', 'have a heavy workload'),
+    x('pres', 'every weekend', 'The museum has many different kinds of activities for families every weekend.', 'The museum has a wide range of activities for families every weekend.', 'has many different kinds of', 'has a wide range of'),
+    x('pres', 'need', 'Parents are very important in helping children learn to read, and teachers need their support.', 'Parents play a key role in helping children learn to read, and teachers need their support.', 'are very important in', 'play a key role in', { par: true }),
+    x('past', 'last summer', 'My part-time job taught me many useful things last summer.', 'My part-time job gave me valuable experience last summer.', 'taught me many useful things', 'gave me valuable experience'),
+    x('past', 'in 2015', 'The new airport changed the local economy a lot in 2015.', 'The new airport had a significant impact on the local economy in 2015.', 'changed … a lot', 'had a significant impact on'),
+    x('pres', 'These days', 'These days, more and more people want electric cars.', 'These days, there is a growing demand for electric cars.', 'more and more people want', 'there is a growing demand for'),
+  ], hidden: [
+    x('pres', 'Even today', 'Even today, people in mountain villages cannot easily see a doctor.', 'Even today, people in mountain villages have limited access to doctors.', 'cannot easily see', 'have limited access to'),
+    x('pres', 'often', 'Junior doctors often have a lot of work.', 'Junior doctors often have a heavy workload.', 'have a lot of work', 'have a heavy workload'),
+    x('pres', 'Every year', 'Every year, the university teaches many different kinds of courses.', 'Every year, the university offers a wide range of courses.', 'teaches many different kinds of', 'offers a wide range of'),
+    x('pres', 'Nowadays', 'Nowadays, social media changes the way teenagers see themselves a lot.', 'Nowadays, social media has a significant impact on the way teenagers see themselves.', 'changes … a lot', 'has a significant impact on'),
+    x('pres', 'depend', 'Bees are very important in producing our food, and farmers depend on them.', 'Bees play a key role in producing our food, and farmers depend on them.', 'are very important in', 'play a key role in', { par: true }),
+    x('pres', 'these days', 'More and more people want healthy food at work these days.', 'There is a growing demand for healthy food at work these days.', 'More and more people want', 'There is a growing demand for'),
+  ] },
+  w7: { guided: [
+    x('past', 'last year', 'Food prices went up sharply last year, so families bought less meat.', 'The sharp rise in food prices last year led families to buy less meat.', 'went up …, so … bought', 'The rise in … led … to buy'),
+    x('pres', 'these days', 'There are not enough science teachers these days, so classes are very large.', 'These days, the shortage of science teachers leads to very large classes.', 'There are not enough …, so … are', 'the shortage of … leads to', { also: ['perf'] }),
+    x('past', 'in 2022', 'The number of visitors went down slowly in 2022, and the museum lost money.', 'The gradual decline in visitor numbers in 2022 caused the museum to lose money.', 'went down …, and … lost', 'The decline in … caused … to lose'),
+    x('past', 'during the 2010s', 'Online shopping grew fast during the 2010s, and many small shops closed.', 'The rapid growth in online shopping during the 2010s forced many small shops to close.', 'grew …, and … closed', 'The growth in … forced … to close'),
+    x('past', 'last winter', 'Air quality became better last winter, so fewer children were ill.', 'The improvement in air quality last winter meant that fewer children were ill.', 'became better …, so', 'The improvement in … meant that'),
+    x('past', 'last night', 'The temperature went down suddenly last night, and this damaged the crops.', 'A sudden drop in temperature last night damaged the crops.', 'went down …, and this damaged', 'A drop in … damaged'),
+  ], hidden: [
+    x('past', 'in the 1990s', 'The number of cars increased in the 1990s, so the city built wider roads.', 'The increase in the number of cars in the 1990s led the city to build wider roads.', 'increased …, so … built', 'The increase in … led … to build'),
+    x('past', 'last month', 'There were not enough hospital beds last month, so some patients had to wait.', 'A shortage of hospital beds last month forced some patients to wait.', 'There were not enough …, so … had to', 'A shortage of … forced … to'),
+    x('past', 'last year', 'Her pronunciation became much better last year, and this gave her confidence.', 'The improvement in her pronunciation last year gave her confidence.', 'became much better …, and this gave', 'The improvement in … gave'),
+    x('past', 'last year', 'Sales went down slowly last year, so the company closed two shops.', 'The gradual decline in sales last year led the company to close two shops.', 'went down …, so … closed', 'The decline in … led … to close'),
+    x('past', 'last month', 'Fuel costs went up quickly last month, so bus tickets became more expensive.', 'The rapid rise in fuel costs last month made bus tickets more expensive.', 'went up …, so … became', 'The rise in … made'),
+    x('past', 'after 2010', 'Tourism grew quickly after 2010, and this created many new jobs.', 'The rapid growth in tourism after 2010 created many new jobs.', 'grew …, and this created', 'The growth in … created'),
+  ] },
+  w8: { guided: [
+    x('pres', 'These days', 'These days, when students use tablets in class, lessons become more interactive.', 'These days, the use of tablets in class makes lessons more interactive.', 'when students use …, … become', 'the use of … makes'),
+    x('past', 'in 2019', 'When the town closed its only cinema in 2019, many people were sad.', "The closure of the town's only cinema in 2019 made many people sad.", 'When … closed …, … were', 'The closure of … made'),
+    x('past', 'last year', 'They built a new bridge last year, and it cut travel time by half.', 'The construction of a new bridge last year cut travel time by half.', 'They built …, and it cut', 'The construction of … cut'),
+    x('past', 'Last month', 'Last month, the principal decided to start classes later, and parents were pleased.', "Last month, the principal's decision to start classes later pleased parents.", 'decided to …, and … were pleased', "'s decision to … pleased"),
+    x('past', 'last week', 'When the airline started a new booking system last week, there were long delays.', 'The introduction of a new booking system last week caused long delays.', 'When … started …, there were', 'The introduction of … caused'),
+    x('past', 'in the 1980s', 'When the island lost its forests in the 1980s, many birds disappeared.', "The loss of the island's forests in the 1980s caused many birds to disappear.", 'When … lost …, … disappeared', 'The loss of … caused … to disappear'),
+  ], hidden: [
+    x('past', 'in 1903', 'When the first train arrived in 1903, life in the town changed.', 'The arrival of the first train in 1903 changed life in the town.', 'When … arrived …, … changed', 'The arrival of … changed'),
+    x('pres', 'these days', 'Farmers use too many chemicals these days, so the river is polluted.', 'These days, the heavy use of chemicals by farmers pollutes the river.', 'use …, so … is polluted', 'the use of … pollutes', { also: ['perf'] }),
+    x('past', 'in 2015', 'When the government introduced free lunches in 2015, more children came to school.', 'The introduction of free lunches in 2015 brought more children to school.', 'When … introduced …, … came', 'The introduction of … brought'),
+    x('past', 'ten years ago', 'Her family decided to move abroad ten years ago, and it changed her life.', "Her family's decision to move abroad ten years ago changed her life.", 'decided to …, and it changed', "'s decision to … changed"),
+    x('past', 'last year', 'When the village lost its only doctor last year, older people had to travel far.', "The loss of the village's only doctor last year forced older people to travel far.", 'When … lost …, … had to', 'The loss of … forced … to'),
+    x('perf', 'since May', 'They are building a shopping centre, and it has caused a lot of noise since May.', 'The construction of a shopping centre has caused a lot of noise since May.', 'They are building …, and it has caused', 'The construction of … has caused'),
+  ] },
+};
+/** รวมเข้ากับบทเรียน (บทที่ไม่มีข้อมูล Tense คืนเดิม) */
+export const withTense = (l) => (TENSE_ITEMS[l.id] ? { ...l, ...Object.fromEntries(['guided', 'hidden'].map((s) => [s, l[s].map((it, i) => ({ ...it, ...TENSE_ITEMS[l.id][s][i] }))])) } : l);
