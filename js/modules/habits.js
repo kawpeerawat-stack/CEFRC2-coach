@@ -8,7 +8,7 @@ import { shuffle } from '../grammar-engine.js';
 import { topicById } from '../data/grammar.js';
 import { HABITS, findHabit, itemsOf } from '../data/habits.js';
 import { habitStats, itemOk, REDO_DAYS, CHECKS } from '../habits-engine.js';
-import { currentFocus, setFocus, loadWriting, importOldTalks, adoptErrors, storeExercise } from '../habits-api.js';
+import { currentFocus, setFocus, loadWriting, readyQueue, storeExercise } from '../habits-api.js';
 import { pickReview, dueList } from '../review-engine.js';
 import { reviewBox, saveResult } from '../review-gate.js';
 import { makeVoice } from '../voice.js';
@@ -37,7 +37,7 @@ async function home(root) {
   const focus = await currentFocus(data);
   const st = habitStats(data, today);
   const due = dueList(errors, today, 'write');
-  const mine = errors.filter((e) => e.sentence); const waiting = mine.filter((e) => !e.resolved && e.due > today).sort((a, b) => a.due.localeCompare(b.due));
+  const parked = errors.filter((e) => e.parked && !e.resolved); const mine = errors.filter((e) => e.sentence && !e.parked); const waiting = mine.filter((e) => !e.resolved && e.due > today).sort((a, b) => a.due.localeCompare(b.due));
   const best = (id) => attempts.filter((a) => a.module === 'habits' && a.itemId === id).reduce((a, x) => Math.max(a, x.score), -1);
   const max = Math.max(1, ...st.rows.map((r) => r.rate || 0));
   const picker = h('div', { class: 'opts' }, HABITS.filter((x) => itemsOf(x.id).length).map((x) => h('label', {}, h('input', { type: 'checkbox', value: x.id, checked: focus.ids.includes(x.id), 'data-pick': x.id }), ' ', x.th)));
@@ -57,7 +57,8 @@ async function home(root) {
     card(`🔄 แก้ประโยคที่เคยผิด (${due.length})`,
       due.length ? [h('p', {}, `ถึงกำหนดวันนี้ ${due.length} ประโยค ใช้เวลาราว ${Math.max(1, Math.round(due.length * 0.7))} นาที`), link('เริ่มแก้', `#${BASE}/redo`, 'btn primary')]
         : h('p', { class: 'muted' }, waiting.length ? `วันนี้ไม่มี · รอบถัดไป ${fmtDate(waiting[0].due)} (${waiting.length} ประโยคที่รออยู่)` : 'ยังไม่มี · ข้อผิดจาก "เขียนสั้น" และ "เขียนจริง" ท้ายบทเรียนจะเข้ามาเองเมื่อตรวจด้วย Claude'),
-      mine.length > 0 && h('p', { class: 'muted' }, `แก้ได้แล้ว ${mine.filter((e) => e.resolved).length} จาก ${mine.length} ประโยค (แก้ถูกครบ ${REDO_DAYS.length} รอบ)`)),
+      mine.length > 0 && h('p', { class: 'muted' }, `แก้ได้แล้ว ${mine.filter((e) => e.resolved).length} จาก ${mine.length} ประโยค (แก้ถูกครบ ${REDO_DAYS.length} รอบ)`),
+      parked.length > 0 && h('details', { 'data-parked': String(parked.length) }, h('summary', {}, `พักไว้ ${parked.length} ข้อ (ประโยคยาวเกินจำ หรือไม่แน่ใจว่าผิดจริง)`), h('p', { class: 'muted' }, 'ไม่ขึ้นในรอบทบทวน แต่ยังเก็บไว้'), h('ul', { class: 'list' }, parked.map((e) => h('li', { lang: 'en' }, h('del', {}, e.wrong), ' → ', h('ins', {}, e.correct)))))),
     card('📉 ข้อผิดต่อ 100 คำ',
       st.pieces ? [
         h('p', { 'data-rate': String(st.rate) }, h('strong', {}, `รวม ${fmtNum(st.rate, 1)} จุดต่อ 100 คำ`), ` จากงาน ${st.pieces} ชิ้น (${fmtNum(st.words)} คำ) ใน ${st.days} วันล่าสุด`, st.old != null && ` · ช่วงก่อนหน้า ${fmtNum(st.old, 1)}`),
@@ -106,7 +107,7 @@ function practice(root, x) {
 
 /* ───────── แก้ประโยคที่เคยผิด ───────── */
 async function redo(root) {
-  const today = todayISO(); await importOldTalks(today); await adoptErrors(today);
+  const today = todayISO(); await readyQueue(today);
   const next = async () => { const errors = await getAll('errors'); return { list: pickReview({ errors, today, skill: 'write', size: 10, filler: false }), due: dueList(errors, today, 'write').length }; };
   const first = await next(); const cleanups = [];
   add(root, h('p', {}, link('← ไวยากรณ์ของฉัน', '#' + BASE)), h('h1', {}, 'แก้ประโยคที่เคยผิด'));

@@ -594,3 +594,12 @@ mark.cue { background: none; color: inherit; border-bottom: 3px solid var(--warn
 .hint2 ul { margin: .2rem 0; padding-left: 1.2rem; }
 .hint2 .blank { font-size: 1.1rem; overflow-wrap: anywhere; }
 .hint1 .eg del { color: var(--text-2); }
+
+/* ตรวจทีละประโยคก่อนพูด (v29) */
+.prep-bar:not(:empty) { margin: .8rem 0; }
+.retype { background: var(--surface-2); border-radius: 8px; padding: .7rem .8rem; margin: .4rem 0; }
+.retype p { margin: .25rem 0; }
+.retype del, .line-result del { color: var(--text-2); }
+.line-result { border-top: 1px solid var(--border); padding: .5rem 0; }
+.line-result p { margin: .2rem 0; }
+.heard { margin: .6rem 0; }

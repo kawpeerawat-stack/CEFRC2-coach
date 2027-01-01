@@ -1,8 +1,9 @@
 // ตัวช่วยของบทเรียนเขียน/พูด (v17) — ฟังก์ชันล้วน ทดสอบได้ด้วย node
 // ตรวจข้อฝึกเขียนในเครื่อง (ไม่ใช้ AI) · รูปกริยา · วลีที่ใช้ตอนพูด · สถานะบท · กรองผล AI (บันได ถูกต้อง → เป็นธรรมชาติ → C1)
-import { sanitizeErrors } from './habits-engine.js';
+import { sanitizeErrors, flagText } from './habits-engine.js';
 import { spellNumbers } from './numbers.js';
 import { checkTense } from './tense-check.js';
+import { checkFrame, spellNotes } from './verb-frame.js';
 
 /* ───────── คำและรูปคำ ───────── */
 export const normText = (s) => String(s || '').toLowerCase().replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"');
@@ -115,8 +116,8 @@ export function checkWrite(item, answer, lesson) {
   const msgs = [];
   if (wordCount(a) < 3) return { ok: false, used: '', other: '', avoidLeft: [], missing: [], msgs: ['เขียนประโยคให้ครบก่อน'] };
   const targets = [item.word, ...(item.alt || [])];
-  let used = '';
-  for (const t of targets) { used = usedWord(a, t, lesson); if (used) break; }
+  let used = ''; let lemma = '';
+  for (const t of targets) { used = usedWord(a, t, lesson); if (used) { lemma = t; break; } }
   let other = '';
   if (!used) {
     other = (lesson?.words || []).map((w) => w.c1).filter((w) => !targets.includes(w)).find((w) => usedWord(a, w, lesson)) || '';
@@ -132,8 +133,13 @@ export function checkWrite(item, answer, lesson) {
   if (badDespite) msgs.push('despite / in spite of ตามด้วยคำนามหรือ -ing เท่านั้น (Despite the rain / Despite having…) ถ้าเป็นประโยคเต็มให้ใช้ although');
   const tense = used ? checkTense(item, a) : { ok: true };      // v27: กริยาใหม่ต้องอยู่ Tense เดียวกับโจทย์ (เฉพาะข้อที่มีตัวบอก Tense)
   if (!tense.ok) msgs.push(tense.msg);
-  const ok = !!used && !avoidLeft.length && missing.length <= allowMissing && !badDespite && tense.ok;
-  return { ok, used, other, avoidLeft, missing, msgs, tense: tense.ok };
+  const frame = used ? checkFrame(item, a, lemma) : { ok: true };      // v29: คำที่ตามหลังกริยาต้องถูกรูป (examine at, enables them do …)
+  if (!frame.ok) msgs.push(frame.msg);
+  // v29: รูปผิดแบบไทยที่จับได้แน่นอน (very like, discuss about …) ก็ไม่ผ่าน เว้นแต่มีอยู่ในโจทย์หรือฉบับตัวอย่างอยู่แล้ว
+  const src = normText(`${item.prompt} ${item.model}`); const flag = flagText(a).find((f) => f.h !== 'spell' && !src.includes(normText(f.quote)));
+  if (flag) msgs.push(`ดูตรง “${flag.quote}”: ${flag.msg}`);
+  const ok = !!used && !avoidLeft.length && missing.length <= allowMissing && !badDespite && tense.ok && frame.ok && !flag;
+  return { ok, used, other, avoidLeft, missing, msgs, tense: tense.ok, frame: frame.ok && !flag, habit: !frame.ok ? frame.habit : flag ? flag.h : tense.ok ? 'phrase' : 'tense', spell: ok ? spellNotes(item, a) : [] };
 }
 
 /** ตรวจงานเขียนท้ายบท (ในเครื่อง): ความยาวและจำนวนคำของบทที่ใช้ */
@@ -202,7 +208,8 @@ export function checkOwn(text, chunk, minWords = 5) {
   return { ok: has && n >= minWords && !same, has, words: n, same };
 }
 /** ประโยคเตรียมล่าสุดของวลีหนึ่งในหัวข้อหนึ่ง (v24) */
-export const prepText = (rows, lessonId, prompt, chunk) => rows.filter((r) => r.kind === 'lesson' && r.step === 'prep' && r.lessonId === lessonId && r.prompt === prompt && r.of === chunk).slice(-1)[0]?.text || '';
+export const prepRow = (rows, lessonId, prompt, chunk) => rows.filter((r) => r.kind === 'lesson' && r.step === 'prep' && r.lessonId === lessonId && r.prompt === prompt && r.of === chunk).slice(-1)[0] || null;
+export const prepText = (...a) => prepRow(...a)?.text || '';
 /** ขั้น "พูดตาม": ยอมให้ผิด 1 คำ (ประโยค 10 คำขึ้นไป 2 คำ) เพราะเครื่องเองก็ฟังพลาดได้ */
 export const repeatAllowed = (total) => (total >= 10 ? 2 : 1);
 

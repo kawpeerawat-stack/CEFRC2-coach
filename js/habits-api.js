@@ -3,7 +3,7 @@ import { getAll, get, put, del, getSetting, setSetting } from './db.js';
 import { addError } from './vault-api.js';
 import { todayISO, addDays, toISO } from './dates.js';
 import { findHabit, HABIT_CATEGORY } from './data/habits.js';
-import { pickFocus, weekOf, sentenceOf, redoStart, isolate, around, tidy, MAX_CLAUSE, REDO_DAYS } from './habits-engine.js';
+import { pickFocus, weekOf, sentenceOf, redoStart, isolate, around, tidy, fitItem, holds, MAX_CLAUSE, REDO_DAYS } from './habits-engine.js';
 import { keepFromTalk, oldTalkErrors, loopFields, MAX_PER_TALK } from './review-engine.js';
 
 export const loadWriting = async () => ({ submissions: await getAll('submissions'), c1log: await getAll('c1log') });
@@ -32,8 +32,9 @@ export async function storeErrors(errors, text, sourceId = null, { skill = 'writ
     const e = errors[i]; let base = e.clause || sentenceOf(text, e.span);
     if (base.split(/\s+/).length > MAX_CLAUSE) base = around(base, e.span);
     const iso = isolate(base, e, errors); const line = skill === 'speak' ? tidy : (x) => x;
+    const fit = fitItem({ sentence: line(iso.sentence), fixed: line(iso.fixed), wrong: e.span, fix: e.fix });      // v29: ไม่เกิน 15 คำต่อข้อ
     const { entry } = await addError({ category: HABIT_CATEGORY[e.type] || 'other', wrong: e.span, correct: e.fix || '(ตัดออก)', note: e.why || '', sourceId },
-      { habit: e.type, skill, sentence: line(iso.sentence), fix: e.fix, fixed: line(iso.fixed), ...(e.th ? { th: e.th } : {}), ...(e.twin ? { twin: e.twin } : {}), ...redoStart(e.type, todayISO()) });
+      { habit: e.type, skill, sentence: fit.sentence, fix: e.fix, fixed: fit.fixed, parked: !!fit.parked, ...(e.th ? { th: e.th } : {}), ...(e.twin ? { twin: e.twin } : {}), ...redoStart(e.type, todayISO()) });
     out.push({ id: entry.id, i });
   }
   return out;
@@ -99,3 +100,20 @@ export async function adoptErrors(today = todayISO()) {
   }
   return n;
 }
+
+/**
+ * จัดคิวทบทวน (v29): ประโยคเกิน 15 คำตัดเหลือท่อนที่มีจุดผิด · ตัดไม่ได้ หรือไม่แน่ใจว่าเป็นข้อผิดจริง = พักไว้ ไม่ลบ
+ *  ไม่แน่ใจ = ข้อที่เดามาจากผลตรวจบทพูดเก่า (talk:…) ชนิด "แปลตรงจากไทย" และคำที่ว่าผิดมาจากเครื่องถอดเสียง ผู้เรียนไม่ได้พิมพ์เอง
+ * ทำซ้ำได้ไม่เปลี่ยนผล สองเครื่องจึงได้คิวเดียวกัน
+ */
+export async function cleanQueue() {
+  const all = (await getAll('errors')).filter((e) => !e.resolved && !e.parked && e.sentence && !e.ex); let rows = null; let n = 0;
+  for (const e of all) {
+    let next = fitItem(e);
+    if (!next.parked && e.habit === 'phrase' && String(e.id).startsWith('talk:')) { rows ||= new Map((await getAll('c1log')).map((r) => [r.id, r])); const asr = rows.get(e.sourceId)?.asr; if (asr && holds(asr, e.wrong)) next = { ...next, parked: true }; }
+    if (next !== e) { await put('errors', next); n += 1; }
+  }
+  return n;
+}
+/** เตรียมคิวก่อนเปิดด่านหรือหน้าแก้ประโยค */
+export async function readyQueue(today = todayISO()) { await importOldTalks(today); await adoptErrors(today); return cleanQueue(); }

@@ -1,5 +1,5 @@
 // ขั้นย่อย 1–5 ของบทเรียนพูด (v19): ทีละข้อ ทีละหน้าจอ ตรวจในเครื่องทั้งหมด ไม่ใช้เครดิต AI
-// ขั้น 3–5 ตรวจแค่ "ใช้วลี/ยาวพอ" ไม่ได้ตรวจไวยากรณ์ (ไวยากรณ์ตรวจในขั้น 6)
+// ขั้น 3–5 เครื่องตรวจแค่ "ใช้วลี/ยาวพอ" จึงไม่ขึ้นว่า "ถูก" (v29) · ไวยากรณ์ให้ Claude ตรวจรวมท้ายขั้น 1 คำขอ
 import { h, card, btn, badge, toast, fill, uid } from './ui.js';
 import { put } from './db.js';
 import { SHORT_WORDS, OWN_WORDS, BUILD_WORDS } from './data/lessons-speak.js';
@@ -10,6 +10,7 @@ import { parseSyllables } from './stress.js';
 import { stressed, stressedWord, stressLegend } from './stress-ui.js';
 import { sayBox } from './listen.js';
 import { RATE_SLOW } from './tts.js';
+import { checkPanel, NOT_CHECKED, notCheckedNote } from './sentence-ui.js';
 
 /** ctx: { lesson, rows, v, cfg, names, accent, onSaved(), onLeave(fn), touched(), sendChunk(c, b), warmup } */
 async function save(ctx, row) {
@@ -19,7 +20,13 @@ async function save(ctx, row) {
   ctx.onSaved();
 }
 const rowsOf = (ctx, step) => ctx.rows.filter((r) => r.lessonId === ctx.lesson.id && r.step === step && r.ok);
-const lastText = (ctx, step, item) => rowsOf(ctx, step).filter((r) => r.item === item).pop()?.text || '';
+const lastRow = (ctx, step, item) => rowsOf(ctx, step).filter((r) => r.item === item).pop() || null;
+const lastText = (ctx, step, item) => lastRow(ctx, step, item)?.text || '';
+/** ประโยคล่าสุดของแต่ละข้อ และฉบับที่ใช้พูดซ้ำได้ (ตรวจแล้วต้องแก้ = ใช้ฉบับแก้) */
+const lastRows = (ctx, step, n) => Array.from({ length: n }, (_, i) => lastRow(ctx, step, i)).filter((r) => r?.text);
+const safeText = (r) => (r?.g && !r.g.ok ? r.g.fixed : r?.text) || '';
+/** กล่องตรวจไวยากรณ์ท้ายขั้น (วาดใหม่ทุกครั้งที่มีประโยคใหม่) */
+function grammarCard(ctx, step, n, note, onDone) { const p = checkPanel({ rows: () => lastRows(ctx, step, n), v: ctx.v, note, onDone }); return { card: h('section', { class: 'card', 'data-grammar': step }, p.el), draw: p.draw }; }
 
 /** ทำทีละข้อ: แถบเลขข้อด้านบน (กดกระโดดได้) + เนื้อข้อเดียว */
 function pager(ctx, step, n, renderItem, noun = 'ข้อ') {
@@ -38,7 +45,7 @@ function pager(ctx, step, n, renderItem, noun = 'ข้อ') {
     const r = renderItem(i, { out, nextBtn, refresh: drawNav, done: isDone(i) });
     box = r.box || null;
     fill(body, r.el, out);
-    if (isDone(i) && !out.childNodes.length) fill(out, h('p', {}, badge('ผ่านแล้ว', 'good'), ' พูดซ้ำได้ถ้าอยากฝึกเพิ่ม'), nextBtn());
+    if (isDone(i) && !out.childNodes.length) fill(out, h('p', {}, badge('ทำแล้ว', 'good'), ' พูดซ้ำได้ถ้าอยากฝึกเพิ่ม'), nextBtn());
   }
   go(at);
   return h('div', {}, nav, body);
@@ -120,15 +127,15 @@ export function stepRepeat(ctx) {
 
 /* ───────── ขั้น 3: ประโยคของฉัน ───────── */
 export function stepOwn(ctx) {
-  const { lesson, v, accent, cfg } = ctx;
-  return [card(null, h('p', { class: 'muted' }, 'พูด 1 ประโยคที่เป็นเรื่องจริงของคุณครู โดยขึ้นต้นหรือใส่วลีนี้ ขั้นนี้ตรวจแค่ว่าใช้วลีและยาวพอ ยังไม่ตรวจไวยากรณ์'),
+  const { lesson, v, accent, cfg } = ctx; const g = grammarCard(ctx, 'own', lesson.chunks.length, 'ตรวจก่อนจำไปใช้ ประโยคที่ยังไม่ได้ตรวจอาจผิดอยู่');
+  return [card(null, h('p', { class: 'muted' }, 'พูด 1 ประโยคที่เป็นเรื่องจริงของคุณครู โดยขึ้นต้นหรือใส่วลีนี้ เครื่องดูแค่ว่าใช้วลีและยาวพอ ไวยากรณ์ตรวจท้ายหน้านี้'),
     pager(ctx, 'own', lesson.chunks.length, (i, { out, nextBtn, refresh }) => {
       const c = lesson.chunks[i]; let tries = 0;
       const box = sayBox({ lang: cfg.speechLang || 'en-GB', label: '🎙️ พูดประโยคของฉัน', silenceMs: 2800, beforeListen: () => v.stop(), onText: async (text) => {
         ctx.touched(); tries += 1;
         const r = checkOwn(text, c, OWN_WORDS);
-        if (r.ok) { await save(ctx, { step: 'own', item: i, ok: true, tries, text }); refresh(); }
-        fill(out, h('p', {}, r.ok ? badge('ผ่าน', 'good') : badge('ลองอีกครั้ง', 'warn'), ' ', stressed(text, { accent })),
+        if (r.ok) { await save(ctx, { step: 'own', item: i, ok: true, tries, text }); refresh(); g.draw(); }
+        fill(out, h('p', {}, r.ok ? [badge(NOT_CHECKED, 'good'), notCheckedNote()] : badge('ลองอีกครั้ง', 'warn'), ' ', stressed(text, { accent })),
           !r.has && h('p', {}, 'ยังไม่ได้ยินวลี ', h('strong', { lang: 'en' }, c.en), ' ในประโยค'),
           r.has && r.words < OWN_WORDS && h('p', {}, `สั้นไป (${r.words} คำ) เติมรายละเอียดอีกนิด`),
           r.same && h('p', {}, 'เหมือนประโยคตัวอย่าง ลองเปลี่ยนเป็นเรื่องของคุณครูเอง'),
@@ -138,38 +145,38 @@ export function stepOwn(ctx) {
       return { box, el: h('div', { 'data-own': c.en }, h('p', {}, c.th), h('p', { class: 'say-line' }, h('strong', { lang: 'en', class: 'en' }, c.en)),
         h('details', {}, h('summary', {}, 'ดูตัวอย่าง'), h('p', {}, stressed(c.example, { accent }), ' ', v.listen(c.example))),
         old && h('p', { class: 'muted' }, 'ครั้งก่อนพูดว่า: ', h('span', { lang: 'en' }, old)), box.el) };
-    }, 'วลี'))];
+    }, 'วลี')), g.card];
 }
 
 /* ───────── ขั้น 4: ตอบสั้น ───────── */
 const chunkBank = (lesson) => h('details', {}, h('summary', {}, 'ดูวลีของบทนี้'), h('ul', { class: 'chips bank' }, lesson.chunks.map((c) => h('li', { class: 'chip', lang: 'en', title: c.th }, c.en))));
 export function stepShort(ctx) {
-  const { lesson, v, accent, cfg } = ctx;
+  const { lesson, v, accent, cfg } = ctx; const g = grammarCard(ctx, 'short', lesson.short.length, 'ตรวจก่อนต่อเป็นคำตอบเต็มในขั้นที่ 5');
   return [card(null, h('p', { class: 'muted' }, `ฟังคำถาม แล้วตอบ 1–2 ประโยค อย่างน้อย ${SHORT_WORDS} คำ ใช้วลีของบทอย่างน้อย 1 วลี`),
     pager(ctx, 'short', lesson.short.length, (i, { out, nextBtn, refresh }) => {
       const q = lesson.short[i]; let tries = 0;
       const box = sayBox({ lang: cfg.speechLang || 'en-GB', label: '🎙️ ตอบคำถามนี้', silenceMs: 3500, beforeListen: () => v.stop(), onText: async (text) => {
         ctx.touched(); tries += 1;
         const n = wordCount(text); const used = chunksUsed(text, lesson.chunks); const ok = n >= SHORT_WORDS && used.length > 0;
-        if (ok) { await save(ctx, { step: 'short', item: i, ok: true, tries, text, words: n, chunks: used }); refresh(); }
-        fill(out, h('p', {}, ok ? badge('ผ่าน', 'good') : badge('ลองอีกครั้ง', 'warn'), ` ${n} คำ · วลีของบท ${used.length}`), h('p', { class: 'said' }, stressed(text, { accent })),
+        if (ok) { await save(ctx, { step: 'short', item: i, ok: true, tries, text, words: n, chunks: used }); refresh(); g.draw(); }
+        fill(out, h('p', {}, ok ? badge(NOT_CHECKED, 'good') : badge('ลองอีกครั้ง', 'warn'), ` ${n} คำ · วลีของบท ${used.length}`, ok && notCheckedNote()), h('p', { class: 'said' }, stressed(text, { accent })),
           n < SHORT_WORDS && h('p', {}, 'ขยายต่ออีกประโยค เช่น บอกเหตุผล (because …) หรือยกตัวอย่าง'), !used.length && h('p', {}, 'ลองขึ้นต้นด้วย ', h('strong', { lang: 'en' }, q.start)),
           (ok || tries >= 3) && nextBtn());
       } });
       return { box, el: h('div', { 'data-short': String(i) }, h('p', { class: 'say-line' }, h('strong', { lang: 'en', class: 'en' }, q.q), ' ', v.listen(q.q)),
         h('p', {}, 'แนวตอบ: ', q.th), h('p', {}, 'ขึ้นต้นด้วย ', h('strong', { lang: 'en' }, q.start)), chunkBank(lesson), box.el) };
-    }, 'คำถาม'))];
+    }, 'คำถาม')), g.card];
 }
 
 /* ───────── ขั้น 5: ต่อเป็นคำตอบเต็ม ───────── */
 export function stepBuild(ctx) {
   const { lesson, v, accent, cfg } = ctx;
-  const whole = h('div');
+  const whole = h('div'); const g = grammarCard(ctx, 'build', lesson.build.length, 'ตรวจก่อนพูดทั้งคำตอบซ้ำ ๆ จะได้ไม่จำแบบที่ผิด', () => drawWhole());
   const drawWhole = () => {
-    const parts = lesson.build.map((_, i) => lastText(ctx, 'build', i));
+    const rows = lesson.build.map((_, i) => lastRow(ctx, 'build', i)); const parts = rows.map(safeText); const checked = rows.every((x) => x?.g);
     if (parts.some((p) => !p)) { fill(whole); return; }
     const text = parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1).replace(/[.!?]?$/, '.')).join(' ');
-    fill(whole, card('คำตอบเต็มของคุณครู', h('p', { class: 'muted' }, `${wordCount(text)} คำ · พูดทั้งหมดนี้รวดเดียวออกเสียง 1–2 รอบโดยมองให้น้อยที่สุด แล้วไปขั้นที่ 6`),
+    fill(whole, card('คำตอบเต็มของคุณครู', h('p', { class: 'muted' }, `${wordCount(text)} คำ · `, checked ? 'ตรวจไวยากรณ์แล้ว พูดทั้งหมดนี้รวดเดียว 1–2 รอบโดยมองให้น้อยที่สุด แล้วไปขั้นที่ 6' : h('strong', { 'data-unchecked': '' }, 'ยังไม่ได้ตรวจไวยากรณ์ กดตรวจด้านบนก่อนพูดซ้ำ')),
       stressed(text, { accent, tag: 'p', class: 'en said' }), v.listen(text, '🔊 ฟัง')));
   };
   drawWhole();
@@ -180,16 +187,16 @@ export function stepBuild(ctx) {
       const box = sayBox({ lang: cfg.speechLang || 'en-GB', label: '🎙️ พูดส่วนนี้', silenceMs: 3500, beforeListen: () => v.stop(), onText: async (text) => {
         ctx.touched();
         const n = wordCount(text); const ok = n >= BUILD_WORDS;
-        if (ok) { await save(ctx, { step: 'build', item: i, ok: true, text, words: n }); refresh(); drawWhole(); }
-        fill(out, h('p', {}, ok ? badge('ผ่าน', 'good') : badge('สั้นไป', 'warn'), ` ${n} คำ`), h('p', { class: 'said' }, stressed(text, { accent })), ok && nextBtn());
+        if (ok) { await save(ctx, { step: 'build', item: i, ok: true, text, words: n }); refresh(); drawWhole(); g.draw(); }
+        fill(out, h('p', {}, ok ? [badge('ยาวพอแล้ว', 'good'), notCheckedNote()] : badge('สั้นไป', 'warn'), ` ${n} คำ`), h('p', { class: 'said' }, stressed(text, { accent })), ok && nextBtn());
       } });
       const old = lastText(ctx, 'build', i);
       return { box, el: h('div', { 'data-build': String(i) }, h('p', {}, h('strong', {}, `ส่วนที่ ${i + 1}: ${what}`)), h('p', {}, 'ขึ้นต้นด้วย ', h('strong', { lang: 'en' }, start)),
         old && h('p', { class: 'muted' }, 'ที่พูดไว้: ', h('span', { lang: 'en' }, old)), chunkBank(lesson), box.el) };
-    }, 'ส่วน')), whole];
+    }, 'ส่วน')), g.card, whole];
 }
 
 /** คำตอบที่ต่อไว้ในขั้น 5 (ใช้เป็นตัวช่วยในขั้น 6) */
-export const builtAnswer = (ctx) => ctx.lesson.build.map((_, i) => lastText(ctx, 'build', i)).filter(Boolean).join(' ');
+export const builtAnswer = (ctx) => ctx.lesson.build.map((_, i) => safeText(lastRow(ctx, 'build', i))).filter(Boolean).join(' ');
 export const STEP_VIEW = { words: stepWords, repeat: stepRepeat, own: stepOwn, short: stepShort, build: stepBuild };
 

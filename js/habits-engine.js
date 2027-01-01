@@ -227,6 +227,41 @@ export function around(text, span, side = 9) {
 /** ขึ้นต้นตัวใหญ่และปิดด้วยจุด */
 export const tidy = (s) => { const t = straight(s).trim().replace(/[,;:]+$/, ''); return t && t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]["']?$/.test(t) ? '' : '.'); };
 
+/* ───────── 2.2) ประโยคในคิวทบทวนต้องสั้นพอจะจำได้ (v29) ───────── */
+export const MAX_ITEM = 15; const LONGEST = 20;      // เกิน 15 คำตัดเหลือท่อนที่มีจุดผิด · ตัดไม่ได้ยอมถึง 20 คำ
+const CONN = /^(and|but|so|then)$/i; const SUBCONN = /^(because|although|though|while|whereas|when|whenever|if|after|before|since|until)$/i; const conn = (x) => CONN.test(x) || SUBCONN.test(x); const REL = /^(which|who|whom|whose|where|that)$/i;
+const STARTER = /^(i|i'm|i'd|i'll|i've|we|we're|we'll|they|they're|he|she|it|it's|you|there|this|that|these|those|my|our|their|his|her|its|your|the|a|an|some|many|most|all|every|each|one|no|students|people|teachers|if|when|because)$/i;
+const VERBISH = /^(am|is|are|was|were|be|been|has|have|had|do|does|did|can|could|will|would|should|must|may|might|i'm|i'd|i've|i'll|it's|he's|she's|we're|we'll|they're|you're|that's|there's|\w+n't|(?:work|teach|learn|stud[yi]|help|want|need|like|love|enjoy|live|look|ask|tell|write|read|speak|talk|play|feel|think|know|make|take|give|get|come|go|see|visit|join|start|finish|use|plan|show|bring|walk|listen|miss|wait|call|try|tri|mov|move|open|clos|close|happen|seem|become|find|meet|pay|buy|send|eat|sleep|rest|relax|remember|forget|prepare|prepar|check|mark|include|includ|cause|caus|suggest|recommend|depend|welcome|welcom|feed|cook|clean|water|grow|build|sell|drive|driv|ride|stay|stop|stand|sit|put|keep|hold|hope|thank|follow|change|chang|improve|improv|increase|increas|reduce|reduc|support|focus|provide|provid|offer|spend|save|sav|share|shar|train|test|pass|fail|win|lose|sing|draw|answer|explain|describe|describ|practi[cs]e|practi[cs]|attend|arrive|arriv|leave|return|rain|cost|care|worr[yi]|agree|believe|believ|expect|decide|decid|choose|develop|manage|manag|organi[sz]e|organi[sz]|design|create|creat|hear|wear|wash|fix|carr[yi]|pick|set|run|travel|locate|locat|surround)(?:s|es|d|ed|ing)?|went|came|saw|took|got|made|taught|met|felt|sent|wrote|gave|knew|thought|found|left|told|said|bought|brought|spoke|ran|began|ate|became|kept|paid|read|slept)$/i;
+/**
+ * ตัดประโยคยาวเหลือท่อนที่มีจุดผิดและยังเป็นประโยค (ตัดที่เครื่องหมายหรือคำเชื่อมที่ขึ้นประโยคใหม่ได้) → { sentence, fixed } | null = ตัดไม่ได้
+ */
+export function shortItem(sentence, span, fix, habit = '') {
+  const t = straight(sentence).replace(/\s+/g, ' ').trim(); const w = t.split(' '); const at = spanAt(t, span); if (!at) return null;
+  const word = (i) => (w[i] || '').replace(/^[^\w']+|[^\w']+$/g, ''); const idx = (c) => (t.slice(0, c).match(/ /g) || []).length; const a = idx(at[0]); const b = idx(Math.max(at[0], at[1] - 1));
+  // … is that it's a quiet town → ท่อนหลัง that เป็นประโยคเต็ม (ไม่ใช่ that ที่ขยายคำนาม)
+  const thatS = (i) => /^that$/i.test(word(i)) && STARTER.test(word(i + 1)) && /^(is|was|think|thinks|know|knows|say|says|said|believe|hope|feel|felt|means|mean|sure|glad|happy|proud|told|shows|showed|heard)$/i.test(word(i - 1));
+  const cuts = [0]; for (let i = 1; i < w.length; i++) if ((/[,;:.!?]$/.test(w[i - 1]) && !/^\w\.\w\.$/.test(w[i - 1])) || (conn(word(i)) && STARTER.test(word(i + 1))) || thatS(i)) cuts.push(i);
+  cuts.push(w.length); const last = cuts.length - 1;
+  let L = 0; while (L < last && cuts[L + 1] <= a) L += 1; let R = L + 1; while (cuts[R] < b + 1) R += 1;
+  // ตัดคำเชื่อมที่ค้างอยู่หน้าท่อน เว้นแต่เป็นจุดผิดเอง · when / because … ตัดเฉพาะเมื่อเหลืออนุประโยคนั้นอย่างเดียว (มีประโยคหลักตามมาต้องเก็บไว้)
+  const from = (l, r) => { let s = cuts[l]; while (s < a && (CONN.test(word(s)) || (s > 0 && thatS(s)) || (r === l + 1 && SUBCONN.test(word(s))))) s += 1; return s; };
+  const size = (l, r) => cuts[r] - from(l, r); const verb = (l, r) => /^(sv|tense)$/.test(habit) || w.slice(from(l, r), cuts[r]).some((_, k) => VERBISH.test(word(from(l, r) + k)));
+  const needLeft = (l, r) => l > 0 && (REL.test(word(from(l, r))) || (from(l, r) === a && conn(word(a)))); const fine = (l, r) => !needLeft(l, r) && size(l, r) >= 4 && verb(l, r);
+  const build = (l, r) => { const x = tidy(w.slice(from(l, r), cuts[r]).join(' ')); return holds(x, span) && countSpan(x, span) === 1 ? { sentence: x, fixed: tidy(applyFix(x, span, fix)) } : null; };
+  for (const max of [MAX_ITEM, LONGEST]) {
+    if (w.length <= max) return { sentence: t, fixed: applyFix(t, span, fix) };
+    let l = L; let r = R;
+    while (!fine(l, r)) { if (l > 0 && size(l - 1, r) <= max) l -= 1; else if (!needLeft(l, r) && r < last && size(l, r + 1) <= max) r += 1; else break; }
+    if (fine(l, r) && size(l, r) <= max) { const x = build(l, r); if (x) return x; }
+  }
+  return null;
+}
+/** ข้อในคลัง → ฉบับสั้น · ตัดไม่ได้ = พักไว้ (parked) ไม่ลบ และไม่ขึ้นในรอบทบทวน */
+export function fitItem(e) {
+  if (!e.sentence || e.ex || words(e.sentence) <= MAX_ITEM) return e;
+  const s = shortItem(e.sentence, e.span ?? e.wrong, e.fix ?? '', habitOf(e)); return !s ? { ...e, parked: true } : s.sentence === e.sentence ? e : { ...e, ...s };
+}
+
 /* ───────── 3) สถิติและจุดเน้น ───────── */
 export const habitOf = (e) => (findHabit(e.habit) ? e.habit : CATEGORY_HABIT[e.category] || '');
 const MIN_COUNT = 2;
@@ -284,6 +319,6 @@ export function redoNext(e, res, today) {
   const next = { ...e, box, again: false, fails: 0 };
   return box >= REDO_DAYS.length ? { ...next, due: null, resolved: true } : { ...next, due: addDays(today, REDO_DAYS[box]) };
 }
-export const dueRedo = (errors, today) => errors.filter((e) => !e.resolved && e.sentence && e.due && e.due <= today).sort((a, b) => a.due.localeCompare(b.due));
+export const dueRedo = (errors, today) => errors.filter((e) => !e.resolved && !e.parked && e.sentence && e.due && e.due <= today).sort((a, b) => a.due.localeCompare(b.due));
 
 export { CHECKS };

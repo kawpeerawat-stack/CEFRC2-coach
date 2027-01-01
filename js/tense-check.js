@@ -15,6 +15,8 @@ const DET = /^(a|an|the|this|that|its|their|our|my|his|her|any|no|some)$/; const
 
 const expand = (s) => normText(s).replace(/\bwon't\b/g, 'will not').replace(/\bcan't\b/g, 'can not').replace(/n't\b/g, ' not').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have').replace(/'re\b/g, ' are').replace(/\b(it|that|there|he|she|what)'s\b/g, '$1 is').replace(/\blet's\b/g, 'let us');
 const toks = (s) => tokens(expand(s));
+/** คำในประโยคหลังแยกคำย่อ (ใช้ร่วมกับ verb-frame.js) */
+export const words = toks;
 
 /** รูปนี้เป็นอะไรได้บ้าง: base, s, past, pp, ing */
 export function kindsOf(w, verb) {

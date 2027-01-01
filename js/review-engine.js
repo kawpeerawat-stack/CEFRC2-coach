@@ -80,7 +80,7 @@ export const dueList = (errors, today, skill = 'write') => dueRedo(errors, today
 
 /** ชนิดที่ผิดบ่อย: จากข้อที่ยังแก้ไม่ได้ก่อน แล้วจุดเน้นของสัปดาห์ */
 export function topHabits(errors, focus = []) {
-  const n = {}; errors.filter((e) => !e.resolved && e.sentence).forEach((e) => { const k = habitOf(e); if (k && k !== 'spell') n[k] = (n[k] || 0) + (e.count || 1); });
+  const n = {}; errors.filter((e) => !e.resolved && !e.parked && e.sentence).forEach((e) => { const k = habitOf(e); if (k && k !== 'spell') n[k] = (n[k] || 0) + (e.count || 1); });
   return [...new Set([...Object.keys(n).sort((a, b) => n[b] - n[a]), ...focus])].filter((k) => k !== 'spell' && findHabit(k));
 }
 

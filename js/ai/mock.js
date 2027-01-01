@@ -146,6 +146,11 @@ export async function generate({ kind, payload }) {
   if (kind === 'phraseuse') {
     return { used: [], errors: [], better: '', overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับผลตรวจจริง' };
   }
+  if (kind === 'sentencecheck') {
+    // จำลอง: แบ่งประโยคตามเครื่องหมายหรือขึ้นบรรทัดใหม่ ไม่ได้ตรวจไวยากรณ์จริง (หน้าจอจะไม่แสดงว่า "ถูก")
+    const list = String(payload.text || '').split(/\n+/).flatMap((x) => splitSentences(x)).map((x) => x.trim()).filter(Boolean);
+    return { sentences: list.map((quote) => ({ quote, ok: true, fixed: '', why: '' })), frames: [], errors: [], summary: '[จำลอง] ยังไม่ได้ตรวจจริง เชื่อมต่อ Claude ในหน้าตั้งค่า' };
+  }
   if (kind === 'lessonwrite') {
     return { used: [], errors: [], better: '', overall: '[จำลอง] เชื่อมต่อ Claude ในหน้าตั้งค่าเพื่อรับผลตรวจจริง' };
   }

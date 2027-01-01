@@ -9,7 +9,7 @@ import { findHabit } from './data/habits.js';
 import { marked } from './fix-ui.js';
 import { sayBox } from './listen.js';
 import { makeVoice } from './voice.js';
-import { currentFocus, importOldTalks, adoptErrors } from './habits-api.js';
+import { currentFocus, readyQueue } from './habits-api.js';
 import { redoNext, REDO_DAYS } from './habits-engine.js';
 import { pickReview, reviewCheck, copyOk, reviewId, dueList, FORM_TH, PASS_TRIES, MAX_REPEAT, HARD_FAILS } from './review-engine.js';
 import { hintLadder } from './hint-ui.js';
@@ -83,7 +83,7 @@ export async function reviewGate({ skill, onLeave, onOpen }) {
   const today = todayISO(); const id = reviewId(today, skill);
   const row = (await get('c1log', id)) || { id, kind: 'review', skill, day: today, total: size, answers: [], createdAt: new Date().toISOString() };
   if (row.done || row.skipped) return null;
-  await importOldTalks(today); await adoptErrors(today);
+  await readyQueue(today);
   const [errors, focus, log] = await Promise.all([getAll('errors'), currentFocus(), getAll('c1log')]);
   const used = log.filter((r) => r.kind === 'review' && r.day >= addDays(today, -7)).flatMap((r) => (r.answers || []).map((a) => a.key));
   const first = row.answers.filter((a) => !a.r).length;
