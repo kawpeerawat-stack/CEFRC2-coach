@@ -1,5 +1,6 @@
 // Workbench งานเขียน: โจทย์ → เขียน → ประเมิน → แก้ (Redo) → ปลดล็อกตัวอย่าง
 // ใช้ร่วมกันโดย Writing Studio, Mediation Lab และ placement task
+import { storeRated } from './habits-api.js';
 import { h, card, btn, link, badge, notice, toast, uid, countWords, field } from './ui.js';
 import { getAll, put, getSetting, setSetting } from './db.js';
 import { LEVELS } from './config.js';
@@ -96,6 +97,7 @@ export async function renderWorkbench(root, { module, skill, task, rubric, base 
         id, rootId: last ? last.rootId : id, version, module, skill, taskId: task.id, taskType: task.type, level: task.level,
         text, wordCount: countWords(text), durationSec: timer.elapsed(), targetPhrases: state.phrases, result, createdAt: new Date().toISOString(),
       };
+      if (!result.isMock) result.kept = await storeRated(result.errors, text, id, 'write');
       await put('submissions', sub);
       await logSession({ minutes: Math.max(1, timer.elapsed() / 60), skill, module, kind: 'loop', note: task.title });
       clearTimeout(saveTimer);

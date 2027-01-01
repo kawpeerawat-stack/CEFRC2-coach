@@ -53,6 +53,7 @@ export function renderResult(result, { locked = false, level = '', sourceId = nu
   }
 
   if (result.errors.length) {
+    if (result.kept) root.append(h('p', { class: 'muted', 'data-rated-kept': String(result.kept) }, `🔁 เก็บ ${result.kept} ข้อไว้ทบทวนก่อนบทเรียนแล้ว ไม่ต้องกดเก็บซ้ำ`));
     root.append(h('h3', {}, 'ข้อผิดพลาดที่ควรติดตาม'), h('ul', { class: 'list' }, result.errors.map((e) => h('li', {},
       badge(catLabel(e.category)), ' ', h('span', { lang: 'en', class: 'en' }, e.wrong),
       !locked && e.correct && h('span', {}, ' → ', h('strong', { lang: 'en', class: 'en' }, e.correct)),

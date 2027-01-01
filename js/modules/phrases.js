@@ -14,7 +14,7 @@ import { dictationSupported } from '../dictation.js';
 import { shuffle } from '../grammar-engine.js';
 import { createSelfCheck } from '../self-check.js';
 import { fixList, keptBox } from '../fix-ui.js';
-import { currentFocus, storeErrors, dropError } from '../habits-api.js';
+import { currentFocus, storeErrors, dropError, storeExercise } from '../habits-api.js';
 import { withReview } from '../review-gate.js';
 import { PHRASE_LESSONS, PHRASE_PLAN, PHRASE_STEPS, SLOT_TH, USE_FRAMES, USE_SECONDS, USE_WORDS, findPhraseLesson } from '../data/phrases.js';
 import { checkFill, checkOwnPhrase, checkRecall, checkUse, phraseHint, doneSteps, lessonDone, nextPhrase, sanitizePhrase } from '../phrase-engine.js';
@@ -132,15 +132,17 @@ function itemList(ctx, items, { need, onDone }) {
     if (d === items.length && !saved) { saved = true; await onDone(ok, state); }
   };
   const list = h('ol', { class: 'practice' }, items.map((it, i) => {
-    const s = state[i]; const fb = h('div', { class: 'fb', role: 'status' }); const hintBox = h('div', { class: 'hint' }); let tries = 0; let hints = 0;
+    const s = state[i]; const fb = h('div', { class: 'fb', role: 'status' }); const hintBox = h('div', { class: 'hint' }); let tries = 0; let hints = 0; let bad = null;
+    const keep = (self) => it.ex && storeExercise({ ex: it.ex, habit: 'phrase', prompt: it.ask, answer: bad?.text || s.answer, right: it.model, why: bad?.msgs?.[0] || '', skill: it.spoken ? 'speak' : 'write', self });
     const model = () => it.model && h('p', {}, h('small', { class: 'muted' }, 'ตัวอย่าง: '), h('ins', { lang: 'en' }, it.model), ' ', ctx.v.listen(it.model));
     let lock = () => {};
     const judge = (text) => {
       if (s.done) return; tries += 1; const r = it.check(text); s.answer = text.trim();
-      if (r.ok) { s.done = true; s.ok = !s.peeked; lock(); fill(fb, badge(s.ok ? 'ผ่าน' : 'ถูก แต่ดูโครงแล้ว ไม่นับ', s.ok ? 'good' : ''), it.spoken && h('p', {}, 'ได้ยินว่า: ', en(text)), model()); update(); return; }
+      if (r.ok) { s.done = true; s.ok = !s.peeked; lock(); fill(fb, badge(s.ok ? 'ผ่าน' : 'ถูก แต่ดูโครงแล้ว ไม่นับ', s.ok ? 'good' : ''), it.spoken && h('p', {}, 'ได้ยินว่า: ', en(text)), model()); if (bad || !s.ok) keep(s.ok); update(); return; }
+      bad ||= { text: text.trim(), msgs: r.msgs };
       fill(fb, badge('ยังไม่ผ่าน', 'warn'), it.spoken && h('p', {}, 'ได้ยินว่า: ', en(text)), h('ul', {}, r.msgs.map((m) => h('li', {}, m))), h('div', { class: 'row' }, reveal));
     };
-    const reveal = btn('ดูเฉลย (ไม่นับว่าผ่าน)', () => { if (s.done) return; s.done = true; lock(); fill(fb, badge('เฉลย'), model()); update(); }, 'small', { 'data-reveal': '' });
+    const reveal = btn('ดูเฉลย (ไม่นับว่าผ่าน)', () => { if (s.done) return; s.done = true; lock(); fill(fb, badge('เฉลย'), model()); keep(false); update(); }, 'small', { 'data-reveal': '' });
     const hint = it.hint && btn('💡 ขอใบ้', () => { hints = Math.min(2, hints + 1); if (hints === 2) s.peeked = true; fill(hintBox, h('p', { lang: 'en', class: 'en' }, it.hint(hints)), hints === 2 && h('small', { class: 'muted' }, 'เห็นโครงเต็มแล้ว ข้อนี้ฝึกได้แต่ไม่นับว่าผ่าน')); hint.textContent = hints === 1 ? '💡 ดูโครงเต็ม (ไม่นับข้อนี้)' : '💡 ใบ้หมดแล้ว'; hint.disabled = hints >= 2; }, 'small', { 'data-hint': '' });
     let input;
     if (it.spoken) {
@@ -161,7 +163,7 @@ function itemList(ctx, items, { need, onDone }) {
 function stepFill(ctx) {
   const { lesson } = ctx;
   return [h('p', { class: 'muted' }, 'เขียนทั้งประโยคด้วยโครงที่ให้ ใช้คำที่ให้มาครบทุกคำ และผันรูปเอง (เช่น spend → spending)'),
-    itemList(ctx, lesson.fill.map((f) => { const c = cellOf(lesson, f.cell); return { cell: f.cell, model: f.model, check: (a) => checkFill(f, a, lesson),
+    itemList(ctx, lesson.fill.map((f, fi) => { const c = cellOf(lesson, f.cell); return { cell: f.cell, ex: { src: 'fill', lesson: lesson.id, i: fi }, ask: f.th, model: f.model, check: (a) => checkFill(f, a, lesson),
       head: [h('p', { class: 'thai-thought' }, '💭 ', f.th), h('p', {}, en(c.w[f.f].t), h('br'), h('small', { class: 'muted' }, c.intent)), h('ul', { class: 'chips' }, f.give.map((g) => h('li', { class: 'chip', lang: 'en' }, g)))] }; }),
     { need: ctx.step.need, onDone: async (ok, state) => { const pass = ok >= ctx.step.need; await ctx.save({ score: ok, total: state.length, ok: pass }); if (pass) await sendFrames(lesson, 'w'); ctx.result(pass, `ผ่าน ${ok}/${state.length} ข้อ`); } })];
 }
@@ -188,7 +190,7 @@ async function modeToggle(redraw) {
 async function stepRecall(ctx) {
   const { lesson } = ctx; const t = await modeToggle(refresh); const spoken = t.mode === 's';
   return [t.el, h('p', { class: 'muted' }, spoken ? 'พูดทั้งประโยคจากเจตนา ใช้โครงพูดหรือโครงเขียนก็ได้ ระบบตรวจจากข้อความที่ถอดเสียงได้' : 'เขียนทั้งประโยคจากเจตนา ใช้โครงใดของเจตนานั้นก็ได้'),
-    itemList(ctx, shuffle(lesson.recall).map((r) => { const c = cellOf(lesson, r.cell); return { cell: r.cell, spoken, model: spoken ? r.s : r.w, check: (a) => checkRecall(r, a, lesson, { spoken }), hint: (n) => phraseHint(c, t.mode, n),
+    itemList(ctx, shuffle(lesson.recall).map((r) => { const c = cellOf(lesson, r.cell); return { cell: r.cell, ex: { src: 'recall', lesson: lesson.id, i: lesson.recall.indexOf(r) }, ask: r.th, spoken, model: spoken ? r.s : r.w, check: (a) => checkRecall(r, a, lesson, { spoken }), hint: (n) => phraseHint(c, t.mode, n),
       head: [h('p', {}, badge(c.intent)), h('p', { class: 'thai-thought' }, '💭 ', r.th)] }; }),
     { need: ctx.step.need, onDone: async (ok, state) => { const pass = ok >= ctx.step.need; await ctx.save({ score: ok, total: state.length, ok: pass }, spoken ? 'speak' : 'write'); if (pass) await sendFrames(lesson, 's'); ctx.result(pass, `ผ่าน ${ok}/${state.length} ข้อ`); } })];
 }

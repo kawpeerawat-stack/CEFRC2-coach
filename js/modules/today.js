@@ -6,7 +6,7 @@ import { computePlan } from '../planner.js';
 import { todayISO, addDays, parseISO, diffDays } from '../dates.js';
 import { isDue } from '../srs.js';
 import { refresh } from '../router.js';
-import { dueRedo } from '../habits-engine.js';
+import { dueList } from '../review-engine.js';
 import { currentFocus } from '../habits-api.js';
 import { findHabit } from '../data/habits.js';
 import { nextPhrase } from '../phrase-engine.js';
@@ -56,7 +56,7 @@ export async function render(root) {
   const [o, cfg, sessions, vault, drills, pron, errors, focus] = await Promise.all([loadToday(14), loadConfig(), getAll('sessions'), getAll('vault'), getAll('drills'), getAll('pronwords'), getAll('errors'), currentFocus()]);
   const phrase = nextPhrase(await getAll('c1log'));
   const today = todayISO();
-  const due = [[dueRedo(errors, today).length, 'ประโยคที่เคยผิด', '#/habits/redo'], [drills.filter((d) => d.due <= today).length, 'ประโยคฝึกพูด', '#/drill'], [vault.filter((c) => isDue(c)).length, 'วลีในคลัง', '#/vault'], [pron.filter((c) => c.due <= today).length, 'คำออกเสียงยาก', '#/pron']].filter((x) => x[0]);
+  const due = [[dueList(errors, today, 'write').length, 'ประโยคที่เคยผิด', '#/habits/redo'], [drills.filter((d) => d.due <= today).length, 'ประโยคฝึกพูด', '#/drill'], [vault.filter((c) => isDue(c)).length, 'วลีในคลัง', '#/vault'], [pron.filter((c) => c.due <= today).length, 'คำออกเสียงยาก', '#/pron']].filter((x) => x[0]);
   const weekFrom = addDays(today, -6);
   const weekH = sessions.filter((x) => x.date >= weekFrom && x.date <= today).reduce((a, x) => a + x.minutes, 0) / 60;
   const left = o.pending.reduce((a, s) => a + (minutesLeft(s) || 15), 0);

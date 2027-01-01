@@ -7,9 +7,9 @@ import { todayISO, fmtDate } from '../dates.js';
 import { shuffle } from '../grammar-engine.js';
 import { topicById } from '../data/grammar.js';
 import { HABITS, findHabit, itemsOf } from '../data/habits.js';
-import { habitStats, dueRedo, itemOk, REDO_DAYS, CHECKS } from '../habits-engine.js';
-import { currentFocus, setFocus, loadWriting, importOldTalks } from '../habits-api.js';
-import { buildItem } from '../review-engine.js';
+import { habitStats, itemOk, REDO_DAYS, CHECKS } from '../habits-engine.js';
+import { currentFocus, setFocus, loadWriting, importOldTalks, adoptErrors, storeExercise } from '../habits-api.js';
+import { pickReview, dueList } from '../review-engine.js';
 import { reviewBox, saveResult } from '../review-gate.js';
 import { makeVoice } from '../voice.js';
 
@@ -36,7 +36,7 @@ async function home(root) {
   const [data, errors, attempts] = await Promise.all([loadWriting(), getAll('errors'), getAll('attempts')]);
   const focus = await currentFocus(data);
   const st = habitStats(data, today);
-  const due = dueRedo(errors, today);
+  const due = dueList(errors, today, 'write');
   const mine = errors.filter((e) => e.sentence); const waiting = mine.filter((e) => !e.resolved && e.due > today).sort((a, b) => a.due.localeCompare(b.due));
   const best = (id) => attempts.filter((a) => a.module === 'habits' && a.itemId === id).reduce((a, x) => Math.max(a, x.score), -1);
   const max = Math.max(1, ...st.rows.map((r) => r.rate || 0));
@@ -92,7 +92,8 @@ function practice(root, x) {
     h('ol', { class: 'practice' }, items.map((it, i) => {
       const ta = h('textarea', { lang: 'en', rows: 2, spellcheck: 'false', autocapitalize: 'off', value: it.wrong, 'aria-label': 'แก้ประโยคนี้' });
       const fb = h('div', { class: 'fb', role: 'status' }); let tries = 0;
-      const end = (ok) => { state[i] = ok; ta.readOnly = true; go.disabled = true; show.disabled = true; fill(fb, ok ? badge('ถูก', 'good') : badge('เฉลย'), ' ', h('ins', { lang: 'en' }, it.right[0]), h('p', { class: 'muted' }, it.why), it.right.length > 1 && h('details', {}, h('summary', {}, 'แบบอื่นที่ถูก'), h('ul', { lang: 'en' }, it.right.slice(1, 5).map((r) => h('li', {}, r))))); update(); };
+      const end = (ok) => { if (!ok || tries > 1) storeExercise({ ex: { src: 'bank', i: it.id }, habit: x.id, prompt: it.wrong, answer: ta.value, right: it.right[0], why: it.why, self: ok });
+        state[i] = ok; ta.readOnly = true; go.disabled = true; show.disabled = true; fill(fb, ok ? badge('ถูก', 'good') : badge('เฉลย'), ' ', h('ins', { lang: 'en' }, it.right[0]), h('p', { class: 'muted' }, it.why), it.right.length > 1 && h('details', {}, h('summary', {}, 'แบบอื่นที่ถูก'), h('ul', { lang: 'en' }, it.right.slice(1, 5).map((r) => h('li', {}, r))))); update(); };
       const go = btn('ตรวจ', () => {
         tries += 1; if (itemOk(it, ta.value)) { end(true); return; }
         fill(fb, badge('ยังไม่ถูก', 'warn'), ' ', ta.value.trim() === it.wrong ? 'ยังไม่ได้แก้ประโยค' : tries >= 2 ? 'ลองอีกครั้งหรือดูเฉลย' : 'แก้เฉพาะจุดที่ผิด ไม่ต้องเปลี่ยนคำอื่น');
@@ -105,17 +106,25 @@ function practice(root, x) {
 
 /* ───────── แก้ประโยคที่เคยผิด ───────── */
 async function redo(root) {
-  const today = todayISO(); const t0 = Date.now(); await importOldTalks(today);
-  const list = dueRedo(await getAll('errors'), today).slice(0, 10).map((e) => buildItem(e));
-  const out = h('div'); let left = list.length; let ok = 0;
+  const today = todayISO(); await importOldTalks(today); await adoptErrors(today);
+  const next = async () => { const errors = await getAll('errors'); return { list: pickReview({ errors, today, skill: 'write', size: 10, filler: false }), due: dueList(errors, today, 'write').length }; };
+  const first = await next(); const cleanups = [];
   add(root, h('p', {}, link('← ไวยากรณ์ของฉัน', '#' + BASE)), h('h1', {}, 'แก้ประโยคที่เคยผิด'));
-  if (!list.length) { add(root, h('p', { class: 'empty' }, 'วันนี้ไม่มีประโยคที่ต้องแก้')); return undefined; }
-  const cleanups = []; const v = await makeVoice((fn) => cleanups.push(fn));
-  add(root, h('p', { class: 'muted' }, `รอบ 1 ประโยคเดิม → รอบ 2 ประโยคใหม่ผิดแบบเดียวกัน → รอบ 3 หาจุดผิดเอง · ถูกครบ ${REDO_DAYS.length} รอบ (${REDO_DAYS.join(', ')} วัน) = จำได้แล้ว`),
-    h('ol', { class: 'practice' }, list.map((it) => reviewBox(it, { v, tag: 'li', attrs: { 'data-redo': it.id },
-      onDone: async (pass) => {
-        await saveResult(it, pass, today); left -= 1; ok += pass ? 1 : 0;
-        if (!left) { await logSession({ minutes: Math.max(1, Math.min(20, (Date.now() - t0) / 60000)), skill: 'writing', module: 'habits', kind: 'loop', note: 'แก้ประโยคที่เคยผิด' }); fill(out, notice(ok === list.length ? 'good' : '', h('strong', {}, `แก้ถูก ${ok}/${list.length} `), 'ประโยคที่ยังผิดจะกลับมาพรุ่งนี้'), link('กลับหน้าวันนี้', '#/', 'btn')); }
-      } }))), out);
+  if (!first.list.length) { add(root, h('p', { class: 'empty' }, 'วันนี้ไม่มีประโยคที่ต้องแก้')); return undefined; }
+  const v = await makeVoice((fn) => cleanups.push(fn)); const box = h('div');
+  add(root, h('p', { class: 'muted' }, `รอบ 1 ประโยคเดิม → รอบ 2 ประโยคใหม่ผิดแบบเดียวกัน → รอบ 3 หาจุดผิดเอง · ถูกครบ ${REDO_DAYS.length} รอบ (${REDO_DAYS.join(', ')} วัน) = จำได้แล้ว`), box);
+  const show = ({ list, due }) => {
+    const t0 = Date.now(); const out = h('div'); let left = list.length; let ok = 0;
+    fill(box, due > list.length && h('p', { class: 'muted', 'data-due': String(due) }, `ถึงกำหนด ${due} ข้อ ชุดนี้ ${list.length} ข้อ`),
+      h('ol', { class: 'practice' }, list.map((it) => reviewBox(it, { v, tag: 'li', attrs: { 'data-redo': it.id },
+        onDone: async (res) => {
+          await saveResult(it, res, today); left -= 1; ok += res === 'ok' ? 1 : 0; if (left) return;
+          await logSession({ minutes: Math.max(1, Math.min(20, (Date.now() - t0) / 60000)), skill: 'writing', module: 'habits', kind: 'loop', note: 'แก้ประโยคที่เคยผิด' });
+          const more = await next();
+          fill(out, notice(ok === list.length ? 'good' : '', h('strong', {}, `นึกเองได้ ${ok}/${list.length} `), ok < list.length && 'ข้อที่ยังนึกเองไม่ได้จะกลับมาพรุ่งนี้ก่อนข้ออื่น'),
+            h('div', { class: 'row wrap' }, more.list.length > 0 && btn(`ทำต่ออีก ${more.list.length} ข้อ`, () => { show(more); box.scrollIntoView({ block: 'start' }); }, '', { 'data-more': '' }), link('กลับหน้าวันนี้', '#/', 'btn')));
+        } }))), out);
+  };
+  show(first);
   return () => cleanups.forEach((f) => f());
 }

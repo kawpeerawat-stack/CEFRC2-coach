@@ -275,10 +275,14 @@ export const REDO_DAYS = [1, 3, 7];
 /** แถวใหม่ในคลังข้อผิดพร้อมตารางแก้ใหม่ (สะกดผิดไม่ต้องนัด) */
 export const redoStart = (habit, today) => (habit === 'spell' ? {} : { box: 0, due: addDays(today, REDO_DAYS[0]) });
 /** ผลการแก้รอบหนึ่ง: ถูกครบ 3 รอบ (1, 3, 7 วัน) = แก้ได้แล้ว · ผิด = เริ่มใหม่พรุ่งนี้ */
-export function redoNext(e, ok, today) {
-  if (!ok) return { ...e, box: 0, due: addDays(today, REDO_DAYS[0]), count: (e.count || 1) + 1, lastSeen: today, resolved: false };
+export function redoNext(e, res, today) {
+  // v28: 'hold' = แก้ถูกแต่ดูวิธีแก้หรือลองหลายครั้ง → อยู่รอบเดิม พรุ่งนี้ลองใหม่ · again = มาก่อนข้ออื่นในด่านครั้งหน้า
+  if (res === 'hold') return { ...e, due: addDays(today, 1), again: true, resolved: false };
+  const ok = res === true || res === 'ok';
+  if (!ok) return { ...e, box: 0, due: addDays(today, REDO_DAYS[0]), count: (e.count || 1) + 1, lastSeen: today, resolved: false, again: true, fails: (e.fails || 0) + 1 };
   const box = (e.box || 0) + 1;
-  return box >= REDO_DAYS.length ? { ...e, box, due: null, resolved: true } : { ...e, box, due: addDays(today, REDO_DAYS[box]) };
+  const next = { ...e, box, again: false, fails: 0 };
+  return box >= REDO_DAYS.length ? { ...next, due: null, resolved: true } : { ...next, due: addDays(today, REDO_DAYS[box]) };
 }
 export const dueRedo = (errors, today) => errors.filter((e) => !e.resolved && e.sentence && e.due && e.due <= today).sort((a, b) => a.due.localeCompare(b.due));
 

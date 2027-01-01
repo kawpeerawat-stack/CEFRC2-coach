@@ -2,6 +2,7 @@
 import { h, btn, badge, link, fill } from './ui.js';
 import { splitErrors, sentenceOf, applyFix, fixOk, spanAt } from './habits-engine.js';
 import { findHabit } from './data/habits.js';
+import { hintLadder } from './hint-ui.js';
 
 /** ประโยคที่ขีดเส้นใต้ตรงจุดผิด */
 export function marked(sentence, span) {
@@ -18,15 +19,17 @@ export function fixBox(e, { onResult, attrs = {} } = {}) {
   const hb = findHabit(e.type);
   const ta = h('textarea', { lang: 'en', rows: 2, spellcheck: 'false', autocapitalize: 'off', value: e.sentence, 'aria-label': 'แก้ประโยคนี้' });
   const fb = h('div', { role: 'status', class: 'fb' }); let tries = 0; let done = false;
+  const ladder = hintLadder({ form: 'own', habit: e.type, why: e.why, sentence: e.sentence, span: e.span, fix: e.fix, twin: e.twin });
   const answer = () => h('p', {}, h('del', { lang: 'en' }, e.span), ' → ', shown(e), e.why && ` — ${e.why}`, h('br'), h('small', { class: 'muted' }, 'ทั้งประโยค: '), h('span', { lang: 'en' }, applyFix(e.sentence, e.span, e.fix)));
-  const finish = (ok) => { done = true; ta.readOnly = true; go.disabled = true; show.disabled = true; onResult?.(ok, tries); };
+  const finish = (ok) => { done = true; ta.readOnly = true; go.disabled = true; show.disabled = true; ladder.lock(); onResult?.(ok, tries); };
   const go = btn('ตรวจคำแก้', () => {
     if (done) return; tries += 1;
     if (fixOk(ta.value, e)) { fill(fb, badge('แก้ถูก', 'good'), answer()); finish(true); return; }
-    fill(fb, h('p', {}, badge('ยังไม่ตรง', 'warn'), ' ', ta.value.trim() === e.sentence.trim() ? 'ยังไม่ได้แก้ประโยค ดูส่วนที่ขีดไว้' : hb ? hb.ask : 'ดูส่วนที่ขีดไว้อีกครั้ง', tries >= 2 && ' อาจมีวิธีอื่นที่ถูกได้ กดดูเฉลยเพื่อเทียบ'));
+    ladder.open(1);
+    fill(fb, h('p', {}, badge('ยังไม่ตรง', 'warn'), ' ', ta.value.trim() === e.sentence.trim() ? 'ยังไม่ได้แก้ประโยค ดูส่วนที่ขีดไว้' : 'อ่านใบ้ด้านบนแล้วลองอีกครั้ง', tries >= 2 && ' · นึกไม่ออกกด “แก้อย่างไร”'));
   }, 'small primary', { 'data-fix': '' });
   const show = btn('ดูเฉลย', () => { if (done) return; fill(fb, badge('เฉลย'), answer()); finish(false); }, 'small', { 'data-show': '' });
-  return h('li', { 'data-habit': e.type || 'other', ...attrs }, h('p', {}, badge(hb?.th || 'อื่น ๆ'), ' ', h('span', { class: 'en', lang: 'en' }, marked(e.sentence, e.span))), ta, h('div', { class: 'row' }, go, show), fb);
+  return h('li', { 'data-habit': e.type || 'other', ...attrs }, h('p', {}, badge(hb?.th || 'อื่น ๆ'), ' ', h('span', { class: 'en', lang: 'en' }, marked(e.sentence, e.span))), ta, h('div', { class: 'row wrap' }, go, ladder.btn, show), ladder.box, fb);
 }
 
 /** รายการข้อผิดของงานหนึ่งชิ้น: จุดเน้นและจุดสำคัญให้แก้เองก่อน ที่เหลือพับไว้พร้อมคำแก้ */

@@ -33,7 +33,7 @@ import {
 
 import { createSelfCheck } from '../self-check.js';
 import { fixList, keptBox } from '../fix-ui.js';
-import { currentFocus, storeErrors, dropError } from '../habits-api.js';
+import { currentFocus, storeErrors, dropError, storeExercise } from '../habits-api.js';
 import { withReview } from '../review-gate.js';
 import { TENSES } from '../data/lessons-tense.js';
 export const title = 'บทเรียน';
@@ -233,16 +233,19 @@ function practiceStep(lesson, step, { bank, t0, nextHref }) {
     const sentence = h('p', { class: 'en orig', lang: 'en' }, it.t && !hidden ? promptWithCue(it) : it.prompt); const tenseBox = h('div', {}, it.t && !hidden && tenseLine(it));
     const showTense = () => { if (!it.t) return; fill(sentence, promptWithCue(it)); fill(tenseBox, tenseLine(it)); tenseBtn?.remove(); };
     const tenseBtn = it.t && hidden ? btn('⏱ Tense อะไร', showTense, 'small', { 'data-tense-btn': '' }) : null;
+    // พลาดข้อนี้ → กลับมาในด่านทบทวน (แก้จนถูกเองได้ = อีก 3 วัน · ดูเฉลย = พรุ่งนี้)
+    let wrong = null;
+    const keep = (self) => storeExercise({ ex: { src: 'write', lesson: lesson.id, step, i }, habit: wrong?.tense === false ? 'tense' : 'phrase', prompt: it.prompt, answer: wrong?.text || ta.value, right: it.model, why: wrong?.msgs?.[0] || '', self });
     const lock = () => { ta.readOnly = true; check.disabled = true; hintBtn && (hintBtn.disabled = true); reveal.disabled = true; };
     const check = btn('ตรวจ', () => {
       const r = checkWrite(it, ta.value, lesson);
       s.answer = ta.value.trim();
       if (r.ok) {
-        s.ok = true; s.done = true; lock(); showTense();
+        s.ok = true; s.done = true; lock(); showTense(); if (wrong) keep(true);
         fill(fb, badge('ผ่าน', 'good'), ` ใช้ "${r.used}" `, model());
         update();
       } else {
-        if (r.tense === false) showTense();
+        if (r.tense === false) showTense(); wrong ||= { ...r, text: ta.value.trim() };
         fill(fb, badge('ยังไม่ผ่าน'), h('ul', {}, r.msgs.map((m) => h('li', {}, m))), h('small', { class: 'muted' }, 'แก้แล้วกดตรวจอีกครั้ง'));
       }
     }, 'primary small', { 'data-check': '' });
@@ -253,7 +256,7 @@ function practiceStep(lesson, step, { bank, t0, nextHref }) {
       if (s.hints >= 2) hintBtn.disabled = true;
     }, 'small', { 'data-hint': '' }) : null;
     const reveal = btn('ดูเฉลย', () => {
-      s.revealed = true; s.done = true; s.answer = ta.value.trim(); lock(); showTense();
+      s.revealed = true; s.done = true; s.answer = ta.value.trim(); lock(); showTense(); keep(false);
       fill(fb, badge('ดูเฉลย (ไม่นับ)'), model(), h('p', { class: 'muted' }, `คำที่ใช้: ${it.word} — ${w.th}`, w.partners?.length > 0 && [' · มักใช้: ', h('span', { lang: 'en' }, w.partners.join(' · '))]));
       update();
     }, 'small', { 'data-reveal': '' });

@@ -4,28 +4,178 @@
   "title": "Error entry",
   "description": "ข้อผิดพลาดที่เกิดซ้ำในคลังข้อผิดพลาดส่วนตัว (store: errors)",
   "type": "object",
-  "required": ["id", "category", "wrong", "correct", "note", "count", "resolved", "lastSeen", "createdAt"],
+  "required": [
+    "id",
+    "category",
+    "wrong",
+    "correct",
+    "note",
+    "count",
+    "resolved",
+    "lastSeen",
+    "createdAt"
+  ],
   "additionalProperties": false,
   "properties": {
-    "id": { "type": "string" },
-    "category": { "enum": ["article", "preposition", "collocation", "register", "cohesion", "stress", "grammar", "other"] },
-    "wrong": { "type": "string", "minLength": 1 },
-    "correct": { "type": "string" },
-    "note": { "type": "string" },
-    "count": { "type": "integer", "minimum": 1, "description": "จำนวนครั้งที่พบ" },
-    "resolved": { "type": "boolean" },
-    "sourceId": { "type": ["string", "null"], "description": "id ของ submission ที่พบครั้งแรก" },
-    "lastSeen": { "type": "string", "format": "date" },
-    "habit": { "type": "string", "description": "v22: ชนิดในหน้า \"ไวยากรณ์ของฉัน\" (sv, tense, plural, article, link, prep, phrase, spell)" },
-    "sentence": { "type": "string", "description": "v22: ประโยคเต็มที่ผิด (ใช้เป็นโจทย์แก้ใหม่)" },
-    "fix": { "type": "string", "description": "v22: คำที่แทน wrong ('' = ตัดออก)" },
-    "fixed": { "type": "string", "description": "v22: ประโยคหลังแก้จุดนี้" },
-    "box": { "type": "integer", "minimum": 0, "maximum": 3, "description": "v22: แก้ถูกมาแล้วกี่รอบ (1, 3, 7 วัน)" },
-    "due": { "type": ["string", "null"], "format": "date", "description": "v22: วันที่ต้องแก้ใหม่" },
-    "skill": { "enum": ["write", "speak"], "description": "v25: มาจากงานเขียนหรือการพูด" },
-    "th": { "type": "string", "description": "v25: ความหมายไทยของประโยคที่ถูก" },
-    "twin": { "type": "object", "description": "v25: ประโยคใหม่ผิดแบบเดียวกัน (Claude แต่งพร้อมผลตรวจ)", "required": ["th", "wrong", "right"], "properties": { "th": { "type": "string" }, "wrong": { "type": "string" }, "right": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 3 } } },
-    "_u": { "type": "string", "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)" },
-    "createdAt": { "type": "string", "format": "date-time" }
+    "id": {
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "article",
+        "preposition",
+        "collocation",
+        "register",
+        "cohesion",
+        "stress",
+        "grammar",
+        "other"
+      ]
+    },
+    "wrong": {
+      "type": "string",
+      "minLength": 1
+    },
+    "correct": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "จำนวนครั้งที่พบ"
+    },
+    "resolved": {
+      "type": "boolean"
+    },
+    "sourceId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "id ของ submission ที่พบครั้งแรก"
+    },
+    "lastSeen": {
+      "type": "string",
+      "format": "date"
+    },
+    "habit": {
+      "type": "string",
+      "description": "v22: ชนิดในหน้า \"ไวยากรณ์ของฉัน\" (sv, tense, plural, article, link, prep, phrase, spell)"
+    },
+    "sentence": {
+      "type": "string",
+      "description": "v22: ประโยคเต็มที่ผิด (ใช้เป็นโจทย์แก้ใหม่)"
+    },
+    "fix": {
+      "type": "string",
+      "description": "v22: คำที่แทน wrong ('' = ตัดออก)"
+    },
+    "fixed": {
+      "type": "string",
+      "description": "v22: ประโยคหลังแก้จุดนี้"
+    },
+    "box": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "v22: แก้ถูกมาแล้วกี่รอบ (1, 3, 7 วัน)"
+    },
+    "due": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "v22: วันที่ต้องแก้ใหม่"
+    },
+    "skill": {
+      "enum": [
+        "write",
+        "speak"
+      ],
+      "description": "v25: มาจากงานเขียนหรือการพูด"
+    },
+    "th": {
+      "type": "string",
+      "description": "v25: ความหมายไทยของประโยคที่ถูก"
+    },
+    "twin": {
+      "type": "object",
+      "description": "v25: ประโยคใหม่ผิดแบบเดียวกัน (Claude แต่งพร้อมผลตรวจ)",
+      "required": [
+        "th",
+        "wrong",
+        "right"
+      ],
+      "properties": {
+        "th": {
+          "type": "string"
+        },
+        "wrong": {
+          "type": "string"
+        },
+        "right": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 3
+        }
+      }
+    },
+    "span": {
+      "type": "string",
+      "description": "v28: คำที่ผิดในประโยค เมื่อ wrong เป็นทั้งประโยค"
+    },
+    "again": {
+      "type": "boolean",
+      "description": "v28: เพิ่งทำไม่ได้ ต้องมาก่อนข้ออื่นในด่านครั้งหน้า"
+    },
+    "fails": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "v28: ดูเฉลยติดกันกี่ครั้ง"
+    },
+    "ex": {
+      "type": "object",
+      "description": "v28: ข้อฝึกที่ทำพลาด (ใช้โจทย์เดิมของบท)",
+      "required": [
+        "src"
+      ],
+      "properties": {
+        "src": {
+          "enum": [
+            "write",
+            "fill",
+            "recall",
+            "bank"
+          ]
+        },
+        "lesson": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "i": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      }
+    },
+    "_u": {
+      "type": "string",
+      "description": "เวลาแก้ไขล่าสุด (ใช้ซิงก์)"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
   }
 }

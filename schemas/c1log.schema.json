@@ -314,7 +314,8 @@
               "own",
               "find",
               "new",
-              "ok"
+              "ok",
+              "ex"
             ]
           },
           "habit": {
@@ -322,6 +323,10 @@
           },
           "ok": {
             "type": "boolean"
+          },
+          "r": {
+            "type": "boolean",
+            "description": "ทำซ้ำท้ายด่าน (v28) ไม่นับในสถิติ"
           }
         }
       }

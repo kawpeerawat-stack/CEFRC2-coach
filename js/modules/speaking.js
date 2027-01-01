@@ -1,6 +1,7 @@
 // โมดูล 4 — Speaking Studio
 // หลักการ: ระหว่างพูดแสดงแค่เวลา ระดับเสียง และ transcript สด / feedback ทั้งหมดมาหลังจบเทิร์น
 // transcript ต้องให้ผู้ใช้แก้ได้ก่อนให้คะแนน เพื่อไม่ให้ความผิดพลาดของระบบถอดเสียงกลายเป็นคะแนนภาษา
+import { storeRated } from '../habits-api.js';
 import { h, card, btn, link, badge, notice, toast, uid, countWords, field, fill, add } from '../ui.js';
 import { getAll, put } from '../db.js';
 import { loadConfig, LEVELS } from '../config.js';
@@ -250,6 +251,7 @@ async function studio(root, task) {
     rootId = rootId || id;
     // ไม่เก็บไฟล์เสียงลงฐานข้อมูล (เก็บเฉพาะ transcript) เพื่อให้ไฟล์สำรองมีขนาดเล็ก
     const sub = { id, rootId, version, module: 'speaking', skill, taskId: task.id, taskType: task.type, level: task.level, text, turns, wordCount: countWords(text), durationSec, targetPhrases: [], result, createdAt: new Date().toISOString() };
+    if (!result.isMock) result.kept = await storeRated(result.errors, text, id, 'speak');
     await put('submissions', sub);
     await logSession({ minutes: Math.max(1, durationSec / 60), skill, module: 'speaking', kind: 'loop', note: task.title });
     fill(resultBox, renderResult(result, { locked: version === 1, level: task.level, sourceId: id }));

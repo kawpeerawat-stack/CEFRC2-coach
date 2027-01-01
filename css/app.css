@@ -586,3 +586,11 @@ mark.cue { background: none; color: inherit; border-bottom: 3px solid var(--warn
 .tense { margin: .3rem 0 .5rem; }
 .swap { margin: .4rem 0; }
 .swap del { color: var(--text-2); }
+
+/* คำใบ้ 2 ขั้น (v28) */
+.hints:empty { display: none; }
+.hint1, .hint2 { background: var(--surface-2); border-radius: 8px; padding: .6rem .8rem; margin: .5rem 0; }
+.hint1 p, .hint2 p { margin: .2rem 0; }
+.hint2 ul { margin: .2rem 0; padding-left: 1.2rem; }
+.hint2 .blank { font-size: 1.1rem; overflow-wrap: anywhere; }
+.hint1 .eg del { color: var(--text-2); }
