@@ -76,9 +76,9 @@ export async function saveResult(item, res, today = todayISO()) {
 /**
  * ด่านของวัน: คืน { el } หรือ null ถ้าทำแล้ว/ข้ามแล้ว/ปิดไว้ · onOpen เรียกเมื่อเริ่มบทเรียนได้
  * ข้อที่ยังทำเองไม่ได้ต่อท้ายคิวให้ทำซ้ำในด่านเดียวกัน (ไม่เกิน MAX_REPEAT ครั้ง) แล้วกลับมาพรุ่งนี้ก่อนข้ออื่น
- * @param o { skill: 'write'|'speak', onLeave(fn), onOpen() }
+ * @param o { skill: 'write'|'speak', onLeave(fn), onOpen(), label: ข้อความปุ่มไปต่อ (หน่วยการเรียน) }
  */
-export async function reviewGate({ skill, onLeave, onOpen }) {
+export async function reviewGate({ skill, onLeave, onOpen, label = '' }) {
   const cfg = await loadConfig(); const size = Number(cfg.reviewCount) || 0; if (!size) return null;
   const today = todayISO(); const id = reviewId(today, skill);
   const row = (await get('c1log', id)) || { id, kind: 'review', skill, day: today, total: size, answers: [], createdAt: new Date().toISOString() };
@@ -92,7 +92,7 @@ export async function reviewGate({ skill, onLeave, onOpen }) {
   const v = await makeVoice(onLeave); const spoken = skill === 'speak'; const t0 = Date.now(); let total = first + items.length; let seen = first;
   const queue = items.map((it) => ({ it, n: 0 }));
   const head = h('p', { class: 'muted', role: 'status', 'data-count': '' }); const stage = h('div'); const next = h('div', { class: 'row wrap' });
-  const el = card(`🔁 ทบทวนข้อผิดก่อนเริ่ม${spoken ? 'บทพูด' : 'งานเขียน'}`,
+  const el = card(label ? '🔁 ข้อที่เคยผิด' : `🔁 ทบทวนข้อผิดก่อนเริ่ม${spoken ? 'บทพูด' : 'งานเขียน'}`,
     h('p', { class: 'muted' }, spoken ? 'พูดประโยคที่ถูกทั้งประโยค' : 'เขียนให้ถูกทั้งประโยค', ' · ลองเองก่อน นึกไม่ออกกด 💡 (ใบ้ขั้นแรกไม่มีผล)'),
     head, stage, next);
   el.dataset.gate = skill;
@@ -102,7 +102,7 @@ export async function reviewGate({ skill, onLeave, onOpen }) {
   function show() {
     const { it, n } = queue.shift(); if (!n) seen += 1;
     head.textContent = n ? `ทำซ้ำข้อที่ยังไม่ได้ · เหลือ ${queue.length + 1} ข้อ` : `ข้อ ${seen} จาก ${total}`;
-    fill(next, row.done ? btn(spoken ? 'พอแล้ว เริ่มบทพูด' : 'พอแล้ว เริ่มเขียน', open, 'small', { 'data-enough': '' }) : skip);
+    fill(next, row.done ? btn(label ? `พอแล้ว ${label}` : spoken ? 'พอแล้ว เริ่มบทพูด' : 'พอแล้ว เริ่มเขียน', open, 'small', { 'data-enough': '' }) : skip);
     fill(stage, reviewBox(it, { spoken, v, lang: cfg.speechLang || 'en-GB', onLeave, repeat: n > 0, onDone: async (res) => {
       row.answers.push({ key: it.key, form: it.form, habit: it.habit, ok: res === 'ok', ...(n ? { r: true } : {}) });
       if (!n) await saveResult(it, res, today);
@@ -118,7 +118,7 @@ export async function reviewGate({ skill, onLeave, onOpen }) {
     const a = row.answers.filter((x) => !x.r); const good = a.filter((x) => x.ok).length; const now = await getAll('errors'); const left = dueList(now, today, skill);
     const more = left.length ? pickReview({ errors: now, today, skill, size, focus: [], used: row.answers.map((x) => x.key), filler: false }) : [];
     fill(next, h('div', {}, notice(good === a.length ? 'good' : '', h('strong', {}, `นึกเองได้ ${good}/${a.length} `), good < a.length && 'ข้อที่ยังนึกเองไม่ได้จะกลับมาพรุ่งนี้ก่อนข้ออื่น', left.length > 0 && h('span', { 'data-left': String(left.length) }, ` · ยังรอทบทวนอีก ${left.length} ข้อ`)),
-      h('div', { class: 'row wrap' }, btn(spoken ? 'เริ่มบทพูด →' : 'เริ่มเขียน →', open, 'primary', { 'data-open': '' }),
+      h('div', { class: 'row wrap' }, btn(label ? `${label} →` : spoken ? 'เริ่มบทพูด →' : 'เริ่มเขียน →', open, 'primary', { 'data-open': '' }),
         more.length > 0 && btn(`ทำต่ออีก ${more.length} ข้อ`, () => { total += more.length; queue.push(...more.map((it) => ({ it, n: 0 }))); show(); el.scrollIntoView({ block: 'start' }); }, '', { 'data-more': '' }), link('ดูข้อผิดทั้งหมด', '#/habits', 'btn'))));
   }
   show();

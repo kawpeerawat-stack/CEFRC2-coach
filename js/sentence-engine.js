@@ -7,6 +7,7 @@ import { spellNumbers } from './numbers.js';
 const cut = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const flat = (s) => plain(s);
 const count = (s) => flat(s).split(' ').filter(Boolean).length;
+const FORMULA = /^(?:dear|hi|hello|best|kind|warm|yours|regards|sincerely|see you|thank you|thanks|love|good (?:morning|afternoon|evening))\b/i;
 
 /**
  * @param raw ผลจาก ai.generate('sentencecheck') @param text ข้อความที่ส่งไป
@@ -19,10 +20,10 @@ export function sanitizeSentences(raw, text, { frames = [] } = {}) {
     const quote = cut(straight(s?.quote), 400); const q = flat(quote); if (!q || !hay.includes(` ${q} `) || list.some((x) => flat(x.quote) === q)) continue;
     let ok = s.ok === true || s.ok === 'true'; const fixed = cut(straight(s.fixed), 300);
     if (!ok && (!fixed || flat(fixed) === q)) ok = true;        // ต่างแค่ตัวพิมพ์หรือเครื่องหมาย หรือไม่บอกวิธีแก้ = ไม่นับว่าผิดโครง
-    const words = count(quote); covered += words; list.push({ quote, ok, fixed: ok ? '' : fixed, why: ok ? '' : cut(s.why, 300), words });
+    const words = count(quote); const th = cut(s.th, 200); covered += words; list.push({ quote, ok, fixed: ok ? '' : fixed, why: ok ? '' : cut(s.why, 300), ...(/[ก-๙]/.test(th) ? { th } : {}), words });
   }
   const ids = frames.map((f) => f.id); const used = []; for (const f of Array.isArray(raw?.frames) ? raw.frames : []) { const q = flat(f?.quote); if (ids.includes(f?.id) && q && hay.includes(` ${q} `) && !used.some((u) => u.id === f.id && u.ok)) used.push({ id: f.id, quote: cut(f.quote, 240), ok: f.ok === true || f.ok === 'true' }); }
-  const n = count(text); const real = list.filter((x) => x.words >= 2);
+  const n = count(text); const real = list.filter((x) => x.words >= 2 && !(x.words <= 5 && FORMULA.test(x.quote)));      // คำขึ้นต้นและลงท้ายอีเมลไม่นับเป็นประโยค
   return { list, frames: used, summary: cut(raw?.summary, 400), total: real.length, clean: real.filter((x) => x.ok).length, partial: !n || covered / n < 0.6 };
 }
 
@@ -31,7 +32,8 @@ export function matchLines(lines, list) {
   return lines.map((line) => {
     const hay = ` ${flat(line)} `; const mine = list.filter((s) => hay.includes(` ${flat(s.quote)} `)); if (!mine.length) return null;
     const ok = mine.every((s) => s.ok); const covered = mine.reduce((a, s) => a + s.words, 0) / Math.max(1, count(line)); if (ok && covered < 0.6) return null;
-    return ok ? { ok: true, fixed: '', why: '' } : { ok: false, fixed: mine.map((s) => s.fixed || s.quote).join(' '), why: mine.map((s) => s.why).filter(Boolean)[0] || '' };
+    const th = mine.map((s) => s.th).filter(Boolean).join(' '); const more = th ? { th } : {};
+    return ok ? { ok: true, fixed: '', why: '', ...more } : { ok: false, fixed: mine.map((s) => s.fixed || s.quote).join(' '), why: mine.map((s) => s.why).filter(Boolean)[0] || '', ...more };
   });
 }
 /** พิมพ์ฉบับแก้ตามแล้วหรือยัง (ตัวพิมพ์และเครื่องหมายไม่มีผล) */

@@ -603,3 +603,26 @@ mark.cue { background: none; color: inherit; border-bottom: 3px solid var(--warn
 .line-result { border-top: 1px solid var(--border); padding: .5rem 0; }
 .line-result p { margin: .2rem 0; }
 .heard { margin: .6rem 0; }
+
+/* หน่วยการเรียน (v30) */
+.cue-box { background: var(--surface-2); border-radius: 12px; padding: .8rem 1rem; margin: .5rem 0 .8rem; }
+.cue-box p { margin: .25rem 0; }
+.cue-box .ask, .talk h3 .en { font-size: 1.15rem; }
+.keys { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: .5rem 0; }
+.keys li { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: .25rem .8rem; font-weight: 600; }
+.cue-box .keys li { font-size: 1.08rem; }
+.recall .row, .type-item .row { gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+.type-item textarea, .practice textarea, [data-unit-text] { width: 100%; }
+.join-from { font-size: 1.12rem; line-height: 1.7; padding-left: 1.2rem; margin: .4rem 0; }
+.cloze { line-height: 2.2; }
+.cloze select { font: inherit; width: auto; min-height: 36px; padding: .1rem .3rem; border-radius: 8px; }
+.cloze select.ok { border: 2px solid var(--good); }
+.cloze select.no { border: 2px solid var(--bad); }
+.nums { width: 100%; border-collapse: collapse; }
+.nums th, .nums td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.report { margin: .5rem 0 .8rem; }
+.say-fixed { border-top: 1px solid var(--border); padding-top: .6rem; margin-top: .6rem; }
+.use ul.keys { margin: .35rem 0; }
+.pips .pip { display: inline-grid; place-items: center; }
+.stepper.n4 { grid-template-columns: repeat(4, 1fr); }
+.card > .talk:first-child { border-top: 0; margin-top: 0; padding-top: 0; }

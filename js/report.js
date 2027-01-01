@@ -16,14 +16,16 @@ import { pronStats } from './pron-engine.js';
 import { ieltsStats, mockStats, causesFor, steadyAt } from './ielts-engine.js';
 import { c1Stats } from './c1-engine.js';
 import { lessonStatus, speakPosition } from './lessons-engine.js';
-import { dayStatus, passes } from './path-engine.js';
+import { passes } from './path-engine.js';
+import { mainStatus, unitProgress, unitNumbers, coreStats, partFacts } from './unit-engine.js';
+import { UNITS } from './data/units.js';
 import { WRITE_LESSONS } from './data/lessons-write.js';
 import { SPEAK_LESSONS, SPEAK_STEPS, PASS_WORDS, PASS_CHUNKS, PASS_TALKS } from './data/lessons-speak.js';
 import { shortStats } from './short-engine.js';
 import { findMove } from './data/c1moves.js';
 import { SPOKEN_MOVES, findSpoken } from './data/c1speak.js';
 
-export const APP_VERSION = 'v29';
+export const APP_VERSION = 'v30';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const hm = (min) => `${Math.floor(min / 60)} ชม. ${Math.round(min % 60)} นาที`;
@@ -222,11 +224,12 @@ export function buildReport(d) {
   {
     const src = { attempts: d.attempts || [], c1log: d.c1log || [], submissions: d.submissions || [] };
     const done = passes(src); const rest = new Set(d.restDays || []);
-    const list = Array.from({ length: days }, (_, i) => addDays(d.today, i - days + 1)).filter((x) => !d.dailyStart || x >= d.dailyStart).map((x) => ({ ...dayStatus(src, x, done), rest: rest.has(x) }));
+    const list = Array.from({ length: days }, (_, i) => addDays(d.today, i - days + 1)).filter((x) => !d.dailyStart || x >= d.dailyStart).map((x) => ({ ...mainStatus(src, x, { mode: d.mainPath || 'unit', today: d.today, done }), rest: rest.has(x) }));
     if (list.length) {
-      section('6.12) ผ่านครบ 4 ทักษะรายวัน');
+      section('6.12) ผ่านครบ 4 ส่วนรายวัน');
       L.push(`- ครบ ${list.filter((x) => x.full).length} จาก ${list.length} วัน · วันพัก ${list.filter((x) => x.rest && !x.full).length} วัน`);
-      L.push(`- วันที่ผ่านแยกทักษะ: ${list[0].skills.map((s, k) => `${s.th} ${list.filter((x) => x.skills[k].passed).length}`).join(' · ')}`);
+      const four = list.filter((x) => !x.unit); const un = list.filter((x) => x.unit);
+      for (const [th, l] of [['เส้นทาง 4 ทักษะ', four], ['หน่วยการเรียน', un]]) if (l.length) L.push(`- ${th} ${l.length} วัน: ${l[0].skills.map((s, k) => `${s.th} ${l.filter((x) => x.skills[k].passed).length}`).join(' · ')}`);
       const focus = (d.c1log || []).filter((r) => r.kind === 'day' && !r.isMock && r.review?.focus).sort((a, b) => a.day.localeCompare(b.day)).slice(-5);
       focus.forEach((r) => L.push(`  · ${r.day} ผ่าน ${r.passed}/4 · เรื่องที่ควรแก้: ${r.review.focus}`));
     }
@@ -255,6 +258,17 @@ export function buildReport(d) {
       L.push(`- ผ่านแล้ว ${PHRASE_LESSONS.filter((l) => lessonDone(pr, l.id)).length}/${PHRASE_LESSONS.length} บท · ${PHRASE_LESSONS.reduce((a, l) => a + doneSteps(pr, l.id).size, 0)}/${PHRASE_LESSONS.length * PHRASE_STEPS.length} ขั้น · ${nx ? `ตอนนี้บท ${nx.lesson.no} ขั้น ${nx.step.no}` : 'ครบทุกบทที่เปิด'}`);
       if (use.length) L.push(`- ใช้จริง ${use.length} ชิ้น (เขียน ${use.filter((r) => r.skill === 'write').length} · พูด ${use.filter((r) => r.skill === 'speak').length}) · โครงที่ใช้: ${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(' · ')}`);
     }
+  }
+
+  /* 6.15) หน่วยการเรียน (v30 · ตัวเลขเท่านั้น ไม่มีประโยคหรือข้อมูลโรงเรียน) */
+  for (const u of UNITS) {
+    const rows = (d.c1log || []).filter((r) => r.kind === 'unit' && r.unitId === u.id); if (!rows.length) continue;
+    const p = unitProgress(d.c1log, u); const n = unitNumbers(d.c1log, u, p.run); const pc = (x) => (x ? `${x.clean}/${x.total}` : '–'); const st = [...coreStats(d.c1log, u).entries()]; const weak = st.filter(([, s]) => !s.last).map(([id]) => id);
+    section(`6.15) หน่วย ${u.no}: ${u.title}`);
+    L.push(`- ${p.finished ? 'เรียนครบ 12 วัน' : `วันที่ ${p.day}/12`}${p.run > 1 ? ` (รอบ ${p.run})` : ''} · ช่วงที่เสร็จ ${p.doneParts.reduce((a, b) => a + b, 0)}/48 · ประโยคที่เปลี่ยนเป็นเรื่องของตัวเอง ${new Set(rows.filter((r) => r.part === 'core' && r.ok && !r.same).map((r) => r.item)).size}`);
+    if (st.length) L.push(`- ประโยคแกน: นึกเองได้ ${st.reduce((a, [, s]) => a + s.ok, 0)}/${st.reduce((a, [, s]) => a + s.n, 0)} ครั้ง${weak.length ? ` · ครั้งล่าสุดยังไม่ได้: ${weak.join(' ')}` : ''}`);
+    L.push(`- ประโยคที่ถูกทั้งประโยค: วันแรก (พูดไม่เตรียม) ${pc(n.before)} · วันจบหน่วย พูด ${pc(n.speak)} เขียน ${pc(n.write)} · ประโยคแกนวันจบหน่วย ${n.core ? `${n.core.ok}/20` : '–'}`);
+    rows.filter((r) => r.unitDay && r.done).sort((a, b) => String(a.doneAt).localeCompare(String(b.doneAt))).slice(-8).forEach((r) => L.push(`  · วัน ${r.unitDay} ${r.part}: ${partFacts(r).facts.join(' · ') || 'เสร็จ'}`));
   }
 
   /* 7) งานเขียน/พูด/ข้อสอบจำลอง */

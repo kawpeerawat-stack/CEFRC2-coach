@@ -21,7 +21,8 @@
         "lesson",
         "path",
         "day",
-        "review"
+        "review",
+        "unit"
       ]
     },
     "isMock": {
@@ -59,69 +60,10 @@
     },
     "items": {
       "type": "array",
-      "maxItems": 4,
       "items": {
-        "type": "object",
-        "required": [
-          "original",
-          "rewrite",
-          "moves"
-        ],
-        "properties": {
-          "original": {
-            "type": "string",
-            "description": "ประโยคเดิม (ต้องอยู่ในย่อหน้าจริง)"
-          },
-          "rewrite": {
-            "type": "string"
-          },
-          "moves": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1,
-            "maxItems": 3
-          },
-          "changes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "from": {
-                  "type": "string"
-                },
-                "to": {
-                  "type": "string"
-                },
-                "move": {
-                  "type": "string"
-                },
-                "why": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "tip": {
-            "type": "string"
-          },
-          "attempt": {
-            "type": "string",
-            "description": "ฉบับที่ผู้ใช้ลองเขียนเองก่อนเปิดฉบับ AI"
-          },
-          "revealed": {
-            "type": "boolean"
-          },
-          "selfRate": {
-            "enum": [
-              "close",
-              "far",
-              null
-            ]
-          }
-        }
-      }
+        "type": "object"
+      },
+      "description": "upgrade: ข้อเสนอไม่เกิน 4 { original, rewrite, moves, changes, tip, attempt, revealed, selfRate } · lesson guided/hidden: { prompt, answer, ok } · unit: ผลนึกประโยคแกน { id, ok, help, tries, acc }"
     },
     "move": {
       "type": "string",
@@ -239,8 +181,11 @@
       "description": "lesson talk: { items[{original,correct,natural,thai}], c1[{original,c1,moves,cue,thai,recallTries?,recallBest?,recallPass?}], used[{move,quote}], summary, dropped, isMock } · lesson task: { used, errors, better, overall, isMock }"
     },
     "item": {
-      "type": "integer",
-      "description": "lesson repeat/own/short/build: ข้อที่ผ่าน (เริ่ม 0)"
+      "type": [
+        "integer",
+        "string"
+      ],
+      "description": "lesson repeat/own/short/build: ข้อที่ผ่าน (เริ่ม 0) · unit core: id ประโยคแกน (A3)"
     },
     "tries": {
       "type": "integer"
@@ -336,6 +281,125 @@
     },
     "skipped": {
       "type": "boolean"
+    },
+    "unitId": {
+      "type": "string",
+      "description": "unit (v30): id หน่วย (u1)"
+    },
+    "run": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "unit: รอบที่ทำ (2 ขึ้นไป = ทำสัปดาห์ที่ 2 ซ้ำ)"
+    },
+    "unitDay": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12,
+      "description": "unit: วันเรียนที่ 1–12"
+    },
+    "part": {
+      "enum": [
+        "review",
+        "input",
+        "write",
+        "speak",
+        "core",
+        "run"
+      ],
+      "description": "unit: ช่วงของวัน · core = ประโยคแกนที่เปลี่ยนเป็นเรื่องของผู้เรียน (item = A3…, text, th, same, from, ok) · run = เริ่มรอบใหม่ (on = วันที่เริ่มนับ)"
+    },
+    "steps": {
+      "type": "object",
+      "description": "unit: ขั้นย่อยที่ทำแล้ว { key: true }"
+    },
+    "doneAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "unit: เวลาที่ช่วงนี้เสร็จ"
+    },
+    "seen": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "unit: ข้อที่ทำไปแล้วในขั้นปัจจุบัน (ไว้ทำต่อ)"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "g": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "ผลตรวจ { ok, fixed, why }"
+          }
+        }
+      },
+      "description": "unit: ประโยคที่พูดหรือเขียนทีละประโยค"
+    },
+    "rounds": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "unit: พูดแต่ละรอบ { words, seconds, heard, text? }"
+    },
+    "notes": {
+      "type": "string",
+      "description": "unit: คำใบ้ที่จดก่อนพูด"
+    },
+    "quiz": {
+      "type": "object",
+      "description": "unit: ผลบทฟัง/อ่าน { itemId, score, total }"
+    },
+    "dict": {
+      "type": "object",
+      "description": "unit: เขียนตามคำบอก { score, total, n }"
+    },
+    "cloze": {
+      "type": "object",
+      "description": "unit: เติมคำเชื่อม { score, total }"
+    },
+    "join": {
+      "type": "object",
+      "description": "unit: รวมประโยค { score, total, n }"
+    },
+    "on": {
+      "type": "string",
+      "description": "unit run: วันที่เริ่มนับรอบใหม่ (YYYY-MM-DD)"
+    },
+    "same": {
+      "type": "boolean",
+      "description": "unit core: ใช้ประโยคตามแบบ"
+    },
+    "from": {
+      "type": "string",
+      "description": "unit core: ประโยคก่อนแก้"
+    },
+    "th": {
+      "type": "string",
+      "description": "unit core: ความหมายไทย ใช้เป็นคำใบ้"
+    },
+    "g": {
+      "type": "object",
+      "description": "lesson own/short/build/prep (v29): ผลตรวจไวยากรณ์ของประโยค { ok, fixed, why, from? }"
+    },
+    "heard": {
+      "type": "object",
+      "description": "lesson talk (v29): เครื่องฟังออกแค่ไหน { acc, pairs, missed }"
+    },
+    "draft": {
+      "type": "string",
+      "description": "unit write: ร่างที่ยังไม่ส่ง"
     }
   }
 }

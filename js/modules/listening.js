@@ -20,7 +20,7 @@ const SPEEDS = [['0.75', '0.75×'], ['0.9', '0.9×'], ['1', '1× (ปกติ)'
 
 /** เครื่องเล่น: ใช้ไฟล์เสียงถ้ามี audioUrl ไม่เช่นนั้นใช้เสียงสังเคราะห์ของเครื่อง
  *  บทสนทนา (lines) เล่นทีละบรรทัด ผู้พูดแต่ละคนได้เสียงต่างกันเท่าที่เครื่องมี */
-function player(item, speaker) {
+export function player(item, speaker) {
   const speed = select(SPEEDS, '1');
   if (item.audioUrl) {
     const audio = h('audio', { controls: true, src: item.audioUrl, style: 'width:100%' });
@@ -59,7 +59,7 @@ function player(item, speaker) {
 }
 
 /** transcript หลังส่งคำตอบ: แยกผู้พูด ไฮไลต์คำศัพท์ ฟังซ้ำทีละบรรทัด (ปกติ/ช้า) */
-function transcript(item, speaker, voiceMap) {
+export function transcript(item, speaker, voiceMap) {
   const lines = item.lines || [{ sp: '', text: item.ttsScript || '' }];
   const name = (sp) => item.speakers?.[sp]?.name || '';
   const seen = new Set();

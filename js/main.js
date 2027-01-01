@@ -31,6 +31,7 @@ import * as lessons from './modules/lessons.js';
 import * as c1s from './modules/c1s.js';
 import * as habits from './modules/habits.js';
 import * as phrases from './modules/phrases.js';
+import * as unit from './modules/unit.js';
 import * as settings from './modules/settings.js';
 import * as menu from './modules/menu.js';
 
@@ -108,6 +109,9 @@ async function boot() {
   route('/phrases', phrases);
   route('/phrases/:id', phrases);
   route('/phrases/:id/:step', phrases);
+  route('/unit', unit);
+  route('/unit/:id', unit);
+  route('/unit/:id/:day/:part', unit);
   route('/habits', habits);
   route('/habits/:mode', habits);
   route('/habits/:mode/:id', habits);

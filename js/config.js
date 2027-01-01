@@ -25,6 +25,7 @@ export const DEFAULTS = {
   weeklyHours: 9,
   startLevel: 'B1',
   targets: Object.fromEntries(SKILLS.map((x) => [x.id, 'C2'])),
+  mainPath: 'unit',            // เส้นทางหลักของวัน: 'unit' หน่วยการเรียน 12 วัน (v30) | 'four' ต้องผ่านครบ 4 ทักษะแบบเดิม
   forceDaily: true,            // โหมดบังคับ: ต้องผ่านครบ 4 ทักษะก่อนจึงเข้าหน้าฝึกเสริมได้
   reviewCount: 3,              // ด่านทบทวนข้อผิดก่อนบทเขียน/บทพูดครั้งแรกของวัน: 0 = ปิด, 3, 5
   ieltsTarget: 7,              // เป้า band IELTS ต่อทักษะ (เป้าซ้อม ไม่ใช่เกณฑ์ราชการ)

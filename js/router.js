@@ -5,6 +5,7 @@ import { h } from './ui.js';
 export const GROUPS = [
   { id: 'today', href: '#/', label: 'วันนี้', icon: '☀️', items: [] },
   { id: 'learn', href: '#/hub/learn', label: 'เรียน', icon: '📚', intro: 'บทเรียนที่สอนทีละขั้น', items: [
+    { href: '#/unit', label: 'หน่วยการเรียน', icon: '📘', desc: 'เส้นทางหลัก: เรื่องเดียว 12 วัน 20 ประโยคแกน' },
     { href: '#/lessons', label: 'บทเรียนพูดและเขียน', icon: '📚', desc: 'บทพูด 12 บท และบทเขียนคำ C1 เรียนทีละขั้น' },
     { href: '#/phrases', label: 'วลี C1', icon: '💎', desc: 'เริ่มจากเจตนา เลือกโครง C1 แล้วเติมคำของตัวเอง' },
     { href: '#/habits', label: 'ไวยากรณ์ของฉัน', icon: '🧐', desc: 'จุดเน้นประจำสัปดาห์จากงานเขียนจริง และประโยคที่เคยผิด' },

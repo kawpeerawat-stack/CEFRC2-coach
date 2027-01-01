@@ -13,12 +13,16 @@ import { newPronCard, normWord, MAX_PRON_WORDS } from './pron-engine.js';
  * ส่งหลายประโยคในคำขอเดียว → { lines:[{ok,fixed,why}|null], isMock }
  * @param o { speech, question, frames, keep: 'speak'|'write'|'' เก็บข้อผิดเข้าคิวทบทวน, sourceId }
  */
-export async function checkLines(lines, { speech = false, question = '', frames = [], keep = '', sourceId = null } = {}) {
-  const text = lines.map((x) => x.trim().replace(/([^.!?])$/, '$1.')).join('\n');
-  const raw = await ai.generate('sentencecheck', { text, speech, question, frames }, {});
+export async function checkLines(lines, o = {}) {
+  const r = await checkText(lines.map((x) => x.trim().replace(/([^.!?])$/, '$1.')).join('\n'), o);
+  return { lines: matchLines(lines, r.list), frames: r.frames, isMock: r.isMock };
+}
+/** ข้อความต่อเนื่อง 1 คำขอ → { list, frames, summary, total, clean, partial, isMock } */
+export async function checkText(text, { speech = false, question = '', frames = [], keep = '', sourceId = null, th = false } = {}) {
+  const raw = await ai.generate('sentencecheck', { text, speech, question, frames, th }, {});
   const r = sanitizeSentences(raw, text, { frames });
   if (keep && !raw.isMock) { try { await storeErrors(sanitizeErrors(raw.errors, text), text, sourceId, { skill: keep }); } catch (e) { console.warn('store', e); } }
-  return { lines: matchLines(lines, r.list), frames: r.frames, isMock: !!raw.isMock };
+  return { ...r, isMock: !!raw.isMock };
 }
 
 export const NOT_CHECKED = 'ใช้วลีแล้ว';

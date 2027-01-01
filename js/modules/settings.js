@@ -23,9 +23,9 @@ async function makeReport(days) {
     getAll('sessions'), getAll('attempts'), getAll('errors'), getAll('vault'), getAll('submissions'), getAll('drills'), getAll('framelog'), getAll('pronwords'),
     getSetting('grammarProgress', {}), getSetting('grammarFlags', []), getAll('c1log'), getSetting('thaiNames', []), getSetting('restDays', []), getSetting('dailyStart', null), getSetting('habitFocus', null),
   ]);
-  const ieltsTarget = (await loadConfig()).ieltsTarget;
+  const { ieltsTarget, mainPath } = await loadConfig();
   return buildReport({
-    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, ieltsTarget, c1log, submissions, grammarProgress, grammarFlags, thaiNames, restDays, dailyStart, habitFocus,
+    today: todayISO(), days, sessions, attempts, errors, vault, drills, framelog, pronwords, ieltsTarget, c1log, submissions, grammarProgress, grammarFlags, thaiNames, restDays, dailyStart, habitFocus, mainPath,
     readingItems: READING_ITEMS, camTasks: CAM_TASKS, camParts: CAM_PARTS, grammarItems: GRAMMAR_ITEMS, grammarTopics: GRAMMAR_TOPICS,
   });
 }
@@ -150,6 +150,8 @@ export async function render(root) {
   force.addEventListener('change', async () => { await saveConfig({ forceDaily: force.checked }); toast(force.checked ? 'เปิดโหมดบังคับแล้ว' : 'ปิดโหมดบังคับแล้ว'); });
   const review = select([['3', '3 ข้อ (ราว 3 นาที)'], ['5', '5 ข้อ'], ['0', 'ปิด']], String(cfg.reviewCount ?? 3)); review.id = 'review-count';
   review.addEventListener('change', async () => { await saveConfig({ reviewCount: Number(review.value) }); toast('บันทึกแล้ว'); });
+  const mainPath = select([['unit', 'หน่วยการเรียน: เรื่องเดียว 12 วัน (แนะนำ)'], ['four', '4 ทักษะแบบเดิม']], cfg.mainPath || 'unit'); mainPath.id = 'main-path';
+  mainPath.addEventListener('change', async () => { await saveConfig({ mainPath: mainPath.value }); toast(mainPath.value === 'unit' ? 'เส้นทางหลัก: หน่วยการเรียน' : 'เส้นทางหลัก: 4 ทักษะ'); });
   const planStart = h('input', { type: 'date', value: cfg.planStart || todayISO() });
   const weeklyHours = h('input', { type: 'number', min: '1', max: '40', step: '0.5', inputmode: 'decimal', value: String(cfg.weeklyHours) });
   const startLevel = select(['A2', ...LEVELS], cfg.startLevel);
@@ -174,7 +176,7 @@ export async function render(root) {
   add(root,
     h('h1', {}, 'ตั้งค่า'),
 
-    card('ต้องผ่านครบ 4 ทักษะทุกวัน', h('label', { class: 'choice' }, force, h('span', {}, h('strong', {}, 'โหมดบังคับ: '), 'กั้นหน้าฝึกเสริม (IELTS, Cambridge, ข้อสอบจำลอง, C1, งานเต็มรูปแบบ ฯลฯ) จนกว่าจะผ่าน ฟัง พูด อ่าน เขียน ของวันนั้น')),
+    card('ต้องผ่านครบ 4 ส่วนทุกวัน', h('label', { class: 'choice' }, force, h('span', {}, h('strong', {}, 'โหมดบังคับ: '), 'กั้นหน้าฝึกเสริม (IELTS, Cambridge, ข้อสอบจำลอง, C1, งานเต็มรูปแบบ ฯลฯ) จนกว่าจะผ่าน ฟัง พูด อ่าน เขียน ของวันนั้น')),
       h('p', { class: 'muted' }, 'ปิดแล้วหน้าวันนี้ยังนับและประเมินเหมือนเดิม แค่ไม่กั้นหน้าอื่น')),
 
     card('ผู้ประเมิน (AI)',
@@ -207,6 +209,8 @@ export async function render(root) {
     rawCard(),
 
     card('ทบทวนข้อผิดก่อนบทเรียน', field('จำนวนข้อก่อนบทเขียนและบทพูดครั้งแรกของวัน', review), h('p', { class: 'muted' }, 'ใช้ข้อผิดของคุณครูที่ถึงกำหนดก่อน ไม่พอจึงเติมข้อฝึกในแอป · ตรวจในเครื่อง ไม่ใช้เครดิต')),
+    card('เส้นทางหลักของวัน', field('เส้นทาง', mainPath, 'หน่วยการเรียน = วันละ 4 ช่วง (ทวน รับเข้า เขียน พูด) เรื่องเดียวกัน · เปลี่ยนกลับได้ ผลที่ทำไว้ไม่หาย')),
+
     card('แผน 24 เดือน',
       h('div', { class: 'grid' }, field('วันเริ่มแผน', planStart), field('ชั่วโมงต่อสัปดาห์', weeklyHours), field('ระดับเริ่มต้น', startLevel)),
       h('p', { class: 'muted' }, `แผนปัจจุบัน: ${cfg.weeklyHours} ชม./สัปดาห์ × 48 สัปดาห์ × 2 ปี = ${planTotalHours(cfg)} ชั่วโมง`),
