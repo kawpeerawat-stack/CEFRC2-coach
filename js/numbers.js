@@ -62,6 +62,11 @@ export function spellNumbers(text, like = '', { strict = false, sound = false } 
     const score = (r) => r.split(' ').filter((w) => bagOf.has(w)).length / r.split(' ').length;
     return ` ${opts.reduce((a, b) => (score(b) > score(a) ? b : a))} `;
   };
+  // เครื่องแยกหลักพันด้วยช่องว่าง/จุด: 3 000, 3\u202f000, 3, 000, 3.000 = 3,000 (v31)
+  //  กลุ่ม 000 รวมได้เลย (ไม่มีใครพูด three zero zero zero เว้นแต่ต้นแบบเขียนไว้) · กลุ่มอื่น เช่น 3 500 หรือ 30 00 รวมเมื่อคำอ่านของเลขที่รวมแล้วอยู่ในต้นแบบ
+  const inRef = (x) => readings(x).some((r) => ` ${ref} `.includes(` ${flat(r)} `));
+  s = s.replace(/(\d)[\u00a0\u2007\u2009\u202f](?=\d{3}(?!\d))/g, '$1,').replace(/\b\d{1,3}(?:(?: |, |,)000)+\b(?![.:/]\d)/g, (w) => (/zero zero zero|oh oh oh/.test(ref) ? w : w.replace(/[ ,]+/g, ',')))
+    .replace(/\b\d+(?:(?:[ .]|, )\d+)+\b/g, (w) => { const j = w.replace(/\D/g, ''); return j.length >= 3 && j.length <= 9 && j[0] !== '0' && !ref.includes(flat(w)) && inRef(j) ? (j.length > 3 && /0{3}$/.test(j) ? Number(j).toLocaleString('en-US') : j) : w; });
   const num = (x) => (x.includes('.') ? decimal(x) : readings(x));
   const join = (a, b) => a.flatMap((x) => b.map((y) => `${x} ${y}`));
   function decimal(x) {

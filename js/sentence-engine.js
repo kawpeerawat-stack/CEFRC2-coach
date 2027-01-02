@@ -37,7 +37,8 @@ export function matchLines(lines, list) {
   });
 }
 /** พิมพ์ฉบับแก้ตามแล้วหรือยัง (ตัวพิมพ์และเครื่องหมายไม่มีผล) */
-export const sameLine = (a, b) => !!flat(a) && (flat(a) === flat(b) || (similar(a, b) >= 0.95 && count(a) >= 12));
+const nums = (s) => String(s || '').replace(/(\d)[, \u00a0\u202f](?=\d{3}(?!\d))/g, '$1');      // 3,000 = 3000 = 3 000
+export const sameLine = (x, y) => { const [a, b] = [nums(x), nums(y)]; return !!flat(a) && (flat(a) === flat(b) || (similar(a, b) >= 0.95 && count(a) >= 12)); };
 
 /** คำสั้นที่ไม่ต้องเก็บไปฝึกออกเสียง (เครื่องฟังพลาดบ่อย และมักเป็นเรื่องไวยากรณ์) */
 const SMALL = new Set('a an the is are am was were be been to of in on at for from by with and or but so as it its he she we they i you my our your his her their them me us this that these those do does did has have had can could will would not no if than then there here'.split(' '));
